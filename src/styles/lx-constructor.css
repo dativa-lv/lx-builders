@@ -406,3 +406,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Editing tools: the fixed panel would repeat over every printed page */
+@media print {
+  .lx-panel,
+  #constructor-overlay {
+    display: none;
+  }
+}
