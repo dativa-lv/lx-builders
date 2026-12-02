@@ -39,10 +39,12 @@ const vueConfig = defineConfig({
       include: ['src/**/*'],
       exclude: ['tests/**', '**/*.test.*', '**/*.spec.*'],
       afterBuild: () => {
-        fs.writeFileSync(
-          path.resolve(import.meta.dirname, 'dist/dativa-lx-builders.d.ts'),
-          "export * from './types/lib';\n"
-        );
+        ['d.ts', 'd.cts'].forEach((ext) => {
+          fs.writeFileSync(
+            path.resolve(import.meta.dirname, `dist/dativa-lx-builders.${ext}`),
+            "export * from './types/lib';\n"
+          );
+        });
       },
     }),
   ],
