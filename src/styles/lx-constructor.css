@@ -69,6 +69,7 @@
 .lx-panel > .panel-side .panel-main > .button-group > .lx-button {
   --color-button-ghost-text: var(--color-toolbar-button-ghost-text);
   --color-button-ghost-icon: var(--color-toolbar-button-ghost-icon);
+  --color-button-ghost-icon-focus: var(--color-toolbar-button-ghost-icon);
   --button-ghost-border: var(--toolbar-button-ghost-border);
 }
 
@@ -246,22 +247,37 @@
 
 .lx-panel > .panel-side .config-header.has-selected-element {
   background-color: var(--color-blue);
+  padding: var(--space-0);
   cursor: pointer;
   --color-button-ghost-icon: var(--color-constructor-highlight-foreground);
+}
+
+.lx-panel > .panel-side .config-header.has-selected-element .lx-context-container {
+  padding-inline: var(--space-0500);
 }
 
 .lx-panel > .panel-side .config-header.has-selected-element.is-demo-mode {
   cursor: default;
 }
 
-.lx-panel > .panel-side .config-header.has-selected-element:not(.is-demo-mode):hover,
-.lx-panel > .panel-side .config-header.has-selected-element.template-edit-mode-open:hover {
+.lx-panel > .panel-side .config-header.has-selected-element:not(.is-demo-mode):has(.lx-context-container:hover),
+.lx-panel > .panel-side .config-header.has-selected-element.template-edit-mode-open:has(.lx-context-container:hover) {
   background-color: var(--color-interactive-hover-background);
 }
 
-.lx-theme-dark .lx-panel > .panel-side .config-header.has-selected-element:not(.is-demo-mode):hover,
-.lx-theme-dark .lx-panel > .panel-side .config-header.has-selected-element.template-edit-mode-open:hover {
+.lx-theme-dark .lx-panel > .panel-side .config-header.has-selected-element:not(.is-demo-mode) .lx-context-container:hover,
+.lx-theme-dark .lx-panel > .panel-side .config-header.has-selected-element.template-edit-mode-open .lx-context-container:hover {
   --color-constructor-highlight-foreground: var(--color-foreground);
+}
+
+.lx-panel > .panel-side .config-header.has-template-edit-mode .config-panel-header > .lx-button {
+  --color-button-ghost-background: var(--color-blue);
+  --color-button-ghost-background-focus: var(--color-blue);
+}
+
+.lx-panel > .panel-side .config-header.has-template-edit-mode.template-edit-mode-open .config-panel-header > .lx-button {
+  --color-button-ghost-background: var(--color-purple);
+  --color-button-ghost-background-focus: var(--color-purple);
 }
 
 .lx-panel > .button-side > .button-group > .lx-button {

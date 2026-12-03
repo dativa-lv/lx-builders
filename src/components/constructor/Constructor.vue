@@ -108,6 +108,7 @@ const textsDefault = {
   importText: 'Teksta ievade',
   editModelModal: 'Datu labošana',
   confirmDelete: 'Vai tiešām vēlaties dzēst šo komponenti?',
+  confirmDeleteItem: 'Vai tiešām vēlaties dzēst šo ierakstu?',
   confirmImport: 'Vai tiešām vēlaties pievienot datni?',
   confirmImportDescription:
     'Esošā struktūra tiks aizvietota ar pievienoto un visi nesaglabātie dati tiks zaudēti',
@@ -1572,8 +1573,71 @@ function clearSelectedElement() {
   templateMode.value = false;
 }
 
+function removeListItem() {
+  const listItemId = navigation.value[navigation.value.length - 1]?.id;
+
+  if (!listItemId) {
+    return;
+  }
+
+  const { positionPath, key: removeKey } = getSelectedPosition();
+  const modelClone = lxFormatUtils.objectClone(model.value || {});
+  const modelContainerPath = getModelPathFromSchemaPath(positionPath);
+
+  // Remove the item from the model container path
+  const container = getValueByPath(modelClone, modelContainerPath);
+
+  if (Array.isArray(container[removeKey])) {
+    const index = container[removeKey].findIndex(
+      (x) => x?.[componentProps.value?.idAttribute]?.toString() === listItemId
+    );
+    if (index !== -1) {
+      container[removeKey].splice(index, 1);
+    }
+  }
+  model.value = modelClone;
+
+  // select the LxList after removing its item
+  selectElement({
+    target: document.getElementById(navigation.value[navigation.value.length - 2]?.id),
+  });
+}
+
+function duplicateListItem() {
+  const listItemId = navigation.value[navigation.value.length - 1]?.id;
+
+  if (!listItemId) {
+    return;
+  }
+
+  const { positionPath, key: duplicateKey } = getSelectedPosition();
+  const modelClone = lxFormatUtils.objectClone(model.value || {});
+  const modelContainerPath = getModelPathFromSchemaPath(positionPath);
+
+  const container = getValueByPath(modelClone, modelContainerPath);
+
+  if (Array.isArray(container[duplicateKey])) {
+    const index = container[duplicateKey].findIndex(
+      (x) => x?.[componentProps.value?.idAttribute]?.toString() === listItemId
+    );
+    if (index !== -1) {
+      const itemToDuplicate = container[duplicateKey][index];
+      const duplicatedItem = lxFormatUtils.objectClone(itemToDuplicate);
+      // Assign a new id to the duplicated item
+      duplicatedItem[componentProps.value?.idAttribute] = lxStringUtils.generateUUID();
+      container[duplicateKey].splice(index + 1, 0, duplicatedItem);
+    }
+  }
+  model.value = modelClone;
+}
+
 // Removes the selected component from schema
 function removeCurrentComponent() {
+  if (componentName.value === 'LxListItem') {
+    removeListItem();
+    return;
+  }
+
   // find position in schema
   const { positionPath, key: removeKey } = getSelectedPosition();
 
@@ -1627,6 +1691,10 @@ function removeCurrentComponent() {
 
 // Duplicate the selected component in schema
 function duplicateCurrentComponent() {
+  if (componentName.value === 'LxListItem') {
+    duplicateListItem();
+    return;
+  }
   // find position in schema
   const { positionPath, key: duplicateKey } = getSelectedPosition();
 
@@ -1949,8 +2017,13 @@ watch(
 
 // Opens the confirmation dialog for component removal
 function openRemoveComponentConfirmation() {
+  const dialogLabel =
+    componentName.value === 'LxListItem'
+      ? displayTexts.value?.confirmDeleteItem
+      : displayTexts.value?.confirmDelete;
+
   confirmDialogObject.value = {
-    label: displayTexts.value?.confirmDelete,
+    label: dialogLabel,
     description: null,
     kind: 'warning',
     primaryAction: () => {
@@ -2037,6 +2110,66 @@ function outsideClickListener() {
   });
 }
 
+function doubleClickListener() {
+  document.getElementById('constructor')?.addEventListener('dblclick', (e) => {
+    if (templateMode.value) return;
+
+    let elem = e.target;
+    let registryElem = null;
+    // Walk up the DOM tree until we find an element with an id in the registry
+
+    let listItem = null;
+
+    while (elem) {
+      if (elem?.className?.includes('lx-list-item-wrapper')) {
+        listItem = elem;
+      }
+      // allow to select only LxList elements when double-clicked
+      if (elem.dataset.id && builderRegistry.get(elem.dataset.id)?.type === 'LxList') {
+        registryElem = builderRegistry.get(elem.dataset.id || elem.id);
+
+        break;
+      }
+
+      elem = elem.parentElement;
+    }
+
+    if (registryElem && listItem) {
+      const name = `LxListItem`;
+      componentName.value = name;
+      colorBorder({ target: listItem });
+      schemaPath.value = registryElem.builderName;
+      navigation.value = [...(registryElem.componentStack ?? []), { id: listItem?.id, name }];
+      schemaKey.value = schemaPath.value?.includes('.')
+        ? schemaPath.value?.split('.')?.slice(-1)[0]
+        : schemaPath.value;
+      schemaKeyError.value = null;
+
+      // Find the selected item in schema
+      currentItem.value = getValueByPath(schemaModel.value, findPositionInSchema());
+
+      const parentSchemaPath = schemaPath.value?.includes('.')
+        ? schemaPath.value?.split('.')?.join('.')
+        : null;
+
+      // Find the parent item of selected item in schema
+      parentItem.value = getValueByPath(
+        schemaModel.value,
+        findPositionInSchema(parentSchemaPath)?.slice(0, -1)
+      );
+
+      // Do not allow to move elements in ListItem editing mode
+      resetElementInfo();
+
+      // Open the tab with component configuration
+      // If ai tab is open then do not switch to config tab
+      if (panelTab.value !== 'ai') {
+        setPanelTab('config');
+      }
+    }
+  });
+}
+
 let constructorMutationObserver = null;
 let constructorResizeObserver = null;
 
@@ -2048,6 +2181,7 @@ onMounted(() => {
     selectElement(e);
   });
   outsideClickListener();
+  doubleClickListener();
 
   // Keep highlights in sync with layout after re-renders, stack layout changes and transitions
   if (constructorEl) {
@@ -2133,6 +2267,7 @@ const schemaInfo = computed(() => {
     hasFilters,
     isSectionInFilterForm,
     isInsideCustomItemsList: !!customItemPath.value || isInsideCustomItemsList(schemaPath.value),
+    schemaPath: schemaPath.value,
   };
 });
 

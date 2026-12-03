@@ -11,6 +11,10 @@ import {
   lxGeneralUtils,
   LxChat,
   LxInfoBox,
+  LxForm,
+  LxRow,
+  LxToggle,
+  LxValuePicker,
 } from '@dativa-lv/lx-ui';
 
 import { useDebounceFn } from '@vueuse/core';
@@ -18,8 +22,12 @@ import {
   getDisplayComponents,
   getLXComponents,
   COMPONENT_SCHEMA_BUILDERS,
+  iconSetItems,
+  listCategoryItems,
 } from '@/utils/constructorUtils';
 import ConstructorPropRenderer from '@/components/constructor/ConstructorPropRenderer.vue';
+import IconSelection from '@/components/constructor/helperComponents/IconSelection.vue';
+import { getListRowKeys } from '@/utils/builderUtils';
 
 const props = defineProps({
   componentName: {
@@ -301,7 +309,7 @@ function canAddStack() {
 }
 
 const componentItems = computed(() => {
-  if (!props.componentName) return [];
+  if (!props.componentName || props.componentName === 'LxListItem') return [];
   // if LxList in template mode or user is changing custom item, show display components
   if (props.templateMode && (props.componentName === 'LxList' || isInsideCustomItemMode.value)) {
     return displayComponents.value
@@ -470,6 +478,111 @@ function toggleTemplateMode(newValue) {
     if (res) changeNavigationItem(res);
   }
 }
+
+// Maps list row model key -> custom item definition. Stacks are flattened, so items at any depth end up on the same level.
+function getCustomItemsByModelKey() {
+  const listPath = props.schemaInfo?.schemaPath;
+  const res = {};
+
+  function collect(properties, parentKeys) {
+    Object.entries(properties ?? {}).forEach(([itemKey, itemSchema]) => {
+      if (itemSchema?.lx?.displayType === 'stack') {
+        collect(itemSchema.properties, [...parentKeys, itemKey]);
+        return;
+      }
+
+      // Items without modelPath are stored in the row under the keys of their parent stacks
+      const rowKeys = itemSchema?.lx?.modelPath
+        ? getListRowKeys(itemSchema.lx.modelPath, listPath)
+        : [...parentKeys, itemKey];
+
+      if (rowKeys?.length !== 1 || res[rowKeys[0]]) return;
+
+      res[rowKeys[0]] = {
+        displayType: itemSchema?.lx?.displayType ?? null,
+        type: itemSchema?.type ?? null,
+        iconSet: itemSchema?.lx?.iconSet ?? null,
+      };
+    });
+  }
+
+  collect(props.componentModel?.items?.properties, []);
+  return res;
+}
+
+function getListItemValues() {
+  const listItemId = props.navigation[props.navigation.length - 1]?.id;
+  if (!Array.isArray(props.selectedModel) || listItemId == null) return {};
+
+  const idAttribute = props.componentProps?.idAttribute || 'id';
+  const selectedItem = props.selectedModel.find(
+    (item) => String(item?.[idAttribute]) === String(listItemId)
+  );
+  if (!selectedItem) return {};
+
+  // Maps model key -> attribute prop name, e.g. { icon: 'iconAttribute' } when list's iconAttribute = 'icon'
+  const attributeTypes = {};
+  Object.keys(props.componentPropsDefinitions ?? {})
+    .filter((propName) => propName.includes('Attribute') && propName !== 'idAttribute')
+    .forEach((propName) => {
+      const modelKey = props.componentProps?.[propName];
+      if (typeof modelKey === 'string' && !attributeTypes?.[modelKey]) {
+        attributeTypes[modelKey] = propName;
+      }
+    });
+
+  // if list has custom items, then get its definitions aswell
+  const customItems = props.schemaInfo?.isInsideCustomItemsList ? getCustomItemsByModelKey() : {};
+
+  const keys = Object.keys(selectedItem);
+
+  return Object.fromEntries(
+    keys.map((key) => [
+      key,
+      {
+        value: selectedItem[key],
+        attributeType: attributeTypes[key] ?? null,
+        customItem: customItems[key] ?? null,
+      },
+    ])
+  );
+}
+
+const listItemValues = computed(() => getListItemValues());
+
+const listItemIconSet = computed(() => {
+  const iconSetKey = Object.keys(listItemValues.value).find(
+    (key) => listItemValues.value[key].attributeType === 'iconSetAttribute'
+  );
+  return iconSetKey ? listItemValues.value[iconSetKey].value : undefined;
+});
+
+function updateListItemValue(attribute, value) {
+  const listItemId = props.navigation[props.navigation.length - 1]?.id;
+  if (!Array.isArray(props.selectedModel) || listItemId == null) return;
+  if (!Object.prototype.hasOwnProperty.call(listItemValues.value, attribute)) return;
+
+  const idAttribute = props.componentProps?.idAttribute || 'id';
+  const itemIndex = props.selectedModel.findIndex(
+    (item) => String(item?.[idAttribute]) === String(listItemId)
+  );
+  if (itemIndex < 0 || attribute === idAttribute) return;
+
+  const updatedItems = props.selectedModel.map((item, index) =>
+    index === itemIndex ? { ...item, [attribute]: value } : item
+  );
+  emits('update:selectedModel', updatedItems);
+}
+
+function getItemsForAttributeType(attributeType) {
+  if (attributeType === 'iconSetAttribute') {
+    return iconSetItems;
+  }
+  if (attributeType === 'categoryAttribute') {
+    return listCategoryItems;
+  }
+  return [];
+}
 </script>
 <template>
   <div class="lx-panel">
@@ -489,7 +602,7 @@ function toggleTemplateMode(newValue) {
           :label="displayTexts?.config"
           kind="ghost"
           :active="open && tab === 'config'"
-          @click="(tab = 'config'), (open = true)"
+          @click="((tab = 'config'), (open = true))"
         />
 
         <LxButton
@@ -499,7 +612,7 @@ function toggleTemplateMode(newValue) {
           :label="displayTexts?.components"
           kind="ghost"
           :active="open && tab === 'components'"
-          @click="(tab = 'components'), (open = true)"
+          @click="((tab = 'components'), (open = true))"
         />
         <LxButton
           v-if="hasAiChat && !isDemoMode"
@@ -508,7 +621,7 @@ function toggleTemplateMode(newValue) {
           :label="displayTexts?.ai"
           kind="ghost"
           :active="open && tab === 'ai'"
-          @click="(tab = 'ai'), (open = true)"
+          @click="((tab = 'ai'), (open = true))"
         />
         <LxButton
           v-if="!isDemoMode || $slots.settings"
@@ -517,7 +630,7 @@ function toggleTemplateMode(newValue) {
           :label="displayTexts?.settings"
           kind="ghost"
           :active="open && tab === 'settings'"
-          @click="(tab = 'settings'), (open = true)"
+          @click="((tab = 'settings'), (open = true))"
         />
       </div>
     </div>
@@ -530,7 +643,9 @@ function toggleTemplateMode(newValue) {
               'has-selected-element': componentName && tab === 'config',
               'is-demo-mode': isDemoMode,
               'has-template-edit-mode':
-                (isInsideCustomItemMode || componentName === 'LxList') && tab === 'config',
+                (isInsideCustomItemMode || componentName === 'LxList') &&
+                componentName !== 'LxListItem' &&
+                tab === 'config',
               'template-edit-mode-open':
                 (isInsideCustomItemMode || componentName === 'LxList') &&
                 tab === 'config' &&
@@ -554,7 +669,11 @@ function toggleTemplateMode(newValue) {
             </LxDropDownMenu>
 
             <LxButton
-              v-if="componentName && (isInsideCustomItemMode || componentName === 'LxList')"
+              v-if="
+                componentName &&
+                componentName !== 'LxListItem' &&
+                (isInsideCustomItemMode || componentName === 'LxList')
+              "
               :icon="templateModeModel ? 'close' : 'edit-item'"
               kind="ghost"
               :label="templateModeModel ? displayTexts?.close : displayTexts?.edit"
@@ -575,6 +694,7 @@ function toggleTemplateMode(newValue) {
           <!-- Template editing mode -->
           <template v-if="templateModeModel">
             <LxTextInput
+              v-if="componentName !== 'LxListItem'"
               v-model="propSearchModel"
               kind="search"
               :placeholder="displayTexts?.searchProps"
@@ -631,6 +751,7 @@ function toggleTemplateMode(newValue) {
             </div>
 
             <LxTextInput
+              v-if="componentName !== 'LxListItem'"
               v-model="propSearchModel"
               kind="search"
               :placeholder="displayTexts?.searchProps"
@@ -638,8 +759,50 @@ function toggleTemplateMode(newValue) {
               class="prop-search"
             />
 
+            <div v-if="componentName === 'LxListItem'">
+              <LxForm kind="stripped">
+                <LxRow v-for="(val, key) in listItemValues" :key="key" :label="key">
+                  <LxValuePicker
+                    v-if="
+                      val.attributeType === 'iconSetAttribute' ||
+                      val.attributeType === 'categoryAttribute'
+                    "
+                    :modelValue="val.value"
+                    :items="getItemsForAttributeType(val.attributeType)"
+                    variant="dropdown"
+                    :nullable="true"
+                    @update:modelValue="(value) => updateListItemValue(key, value)"
+                  />
+                  <LxToggle
+                    v-else-if="
+                      val.attributeType === 'selectableAttribute' ||
+                      val.attributeType === 'hasChildrenAttribute' ||
+                      val.attributeType === 'clickableAttribute' ||
+                      val.customItem?.type === 'boolean'
+                    "
+                    :modelValue="val.value"
+                    @update:modelValue="(value) => updateListItemValue(key, value)"
+                  />
+                  <IconSelection
+                    v-else-if="
+                      val.attributeType === 'iconAttribute' ||
+                      val.customItem?.displayType === 'icon'
+                    "
+                    :modelValue="val.value"
+                    :iconSet="val.customItem?.iconSet || listItemIconSet"
+                    @update:modelValue="(value) => updateListItemValue(key, value)"
+                  />
+                  <LxTextInput
+                    v-else
+                    :modelValue="val.value"
+                    @update:modelValue="(value) => updateListItemValue(key, value)"
+                  />
+                </LxRow>
+              </LxForm>
+            </div>
+
             <ConstructorPropRenderer
-              v-if="componentName"
+              v-else-if="componentName"
               v-model="componentPropsModel"
               :componentName="componentName"
               :componentPropsDefinitions="componentPropsDefinitions"
