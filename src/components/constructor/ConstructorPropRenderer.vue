@@ -5,6 +5,7 @@ import {
   LxRow,
   LxExpander,
   LxTextInput,
+  LxToggle,
   LxButton,
   LxStack,
   LxEmptyState,
@@ -73,6 +74,7 @@ const props = defineProps({
       autoSize: 'Automātisks izmērs (auto)',
       sizeRatio: 'Izmēra proporcija',
       modelPathAttributeError: 'Atribūts nedrīkst būt tukšs un saturēt punktus vai atstarpes',
+      dataSourceModel: 'Vērtības no datiem',
       validations: {
         required: 'Lauks ir obligāts',
         unique: 'Vērtībai jābūt unikālai',
@@ -91,6 +93,18 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  hideValueProps: {
+    type: Boolean,
+    default: false,
+  },
+  hasDataSourceToggle: {
+    type: Boolean,
+    default: false,
+  },
+  isModelDataSource: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emits = defineEmits([
@@ -98,6 +112,7 @@ const emits = defineEmits([
   'update:componentModel',
   'update:schemaKey',
   'update:selectedModel',
+  'toggleDataSource',
   'error',
 ]);
 
@@ -234,7 +249,16 @@ const isSchemaKeyVisible = computed(() => {
   return true;
 });
 
+const isDataSourceVisible = computed(() => {
+  if (!props.hasDataSourceToggle) return false;
+  if (!props.searchString) return true;
+  const search = props.searchString.toLowerCase();
+  return props.texts?.dataSourceModel?.toLowerCase().includes(search);
+});
+
 const mainProps = computed(() => {
+  if (props.hideValueProps) return {};
+
   // If in template mode, show only attribute props in main section
   if (props.templateMode) {
     const filtered = Object.entries(props.componentPropsDefinitions ?? {}).filter(([key]) =>
@@ -258,7 +282,7 @@ const mainProps = computed(() => {
 });
 
 const additionalProps = computed(() => {
-  if (props.templateMode) {
+  if (props.templateMode || props.hideValueProps) {
     return {};
   }
 
@@ -268,7 +292,7 @@ const additionalProps = computed(() => {
   );
 });
 const modeProps = computed(() => {
-  if (props.templateMode) {
+  if (props.templateMode || props.hideValueProps) {
     return {};
   }
   return filterByGroup(props.componentPropsDefinitions, 'mode');
@@ -438,10 +462,20 @@ function hasCustomAttributeField() {
       !Object.keys(additionalProps).length &&
       !Object.keys(modeProps).length &&
       !isSchemaKeyVisible &&
-      !hasCustomAttributeField()
+      !hasCustomAttributeField() &&
+      !isDataSourceVisible
     "
   />
-  <LxForm kind="stripped" v-if="Object.keys(mainProps).length || hasCustomAttributeField()">
+  <LxForm
+    kind="stripped"
+    v-if="Object.keys(mainProps).length || hasCustomAttributeField() || isDataSourceVisible"
+  >
+    <LxRow :label="texts?.dataSourceModel" v-if="isDataSourceVisible">
+      <LxToggle
+        :modelValue="isModelDataSource"
+        @update:modelValue="(x) => emits('toggleDataSource', x)"
+      />
+    </LxRow>
     <LxRow label="attribute" v-if="hasCustomAttributeField()">
       <LxStack orientation="horizontal" kind="compact">
         <LxTextInput

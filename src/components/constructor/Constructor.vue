@@ -166,6 +166,7 @@ const textsDefault = {
   autoSize: 'Automātisks izmērs (auto)',
   sizeRatio: 'Izmēra proporcija',
   modelPathAttributeError: 'Atribūts nedrīkst būt tukšs un saturēt punktus vai atstarpes',
+  dataSourceModel: 'Vērtības no datiem',
 
   fileUploader: {
     clear: 'Notīrīt',
@@ -349,16 +350,18 @@ function colorBorder(e) {
   highlight.value.visible = true;
   highlight.value.detached = false;
 
-  const toolbarWidth = highlightToolbar.value?.getBoundingClientRect()?.width;
-  const highlightWidth = highlight.value.el?.getBoundingClientRect()?.width;
+  nextTick(() => {
+    const toolbarWidth = highlightToolbar.value?.getBoundingClientRect()?.width;
+    const highlightWidth = highlight.value.el?.getBoundingClientRect()?.width;
 
-  // if highlight toolbar is smaller then highlighted element, then display delete button
-  // in the toolbar, otherwise display it at the right side of selected element
-  if (highlightWidth && toolbarWidth && highlightWidth < toolbarWidth) {
-    isToolbarSmaller.value = true;
-  } else {
-    isToolbarSmaller.value = false;
-  }
+    // if highlight toolbar is smaller then highlighted element, then display delete button
+    // in the toolbar, otherwise display it at the right side of selected element
+    if (highlightWidth && toolbarWidth && highlightWidth < toolbarWidth) {
+      isToolbarSmaller.value = true;
+    } else {
+      isToolbarSmaller.value = false;
+    }
+  });
 }
 
 function getRegistryElement(itemId) {
@@ -552,6 +555,18 @@ const CUSTOM_ITEM_MAX_STACK_DEPTH = 2;
 const CUSTOM_ITEM_MAX_DEPTH = 3;
 const CUSTOM_ITEM_DEFAULT_VALUE = '—';
 
+// Default values for newly added indicators, so they are visible
+const INDICATOR_DEFAULT_VALUES = {
+  LxBadge: 'Badge',
+  LxFlag: 'lv',
+  LxIcon: 'info',
+  LxStateDisplay: 'draft',
+  LxPersonDisplay: 'John Doe',
+  primaryText: 'Primary text',
+  secondaryText: 'Secondary text',
+  defaultText: 'Text',
+};
+
 // Gets the custom item keys from the customItemPath -> 'items.properties.a.properties.b' -> ['a', 'b']
 function getCustomItemKeys(path) {
   return (
@@ -600,6 +615,27 @@ function splitDotPath(path) {
   return { parent: parts.slice(0, -1).join('.'), key: parts.slice(-1)[0] };
 }
 
+function isStackAtSchemaPath(schema, path) {
+  if (!path) return false;
+  const position = path.split('.').flatMap((key) => ['properties', key]);
+  return getItemDisplayType(getValueByPath(schema, position)) === 'stack';
+}
+
+// Stack inside a row (or form row) is a container of its components. The outermost stack is the row itself,
+// so its children can't leave it, but they can enter/leave nested stacks
+function getRowStackContext(schema) {
+  const isInsideRow =
+    componentName.value !== 'LxRow' &&
+    !customItemPath.value &&
+    !!navigation.value?.some((nav) => nav.name === 'LxRow');
+  const { parent: parentPath } = splitDotPath(schemaPath.value);
+  const parentIsStack = isInsideRow && isStackAtSchemaPath(schema, parentPath);
+  const parentIsRowStack =
+    parentIsStack && !isStackAtSchemaPath(schema, splitDotPath(parentPath).parent);
+
+  return { isInsideRow, parentIsStack, parentIsRowStack };
+}
+
 // Updated infomration about the currenly selected element:
 // Can it be moved to left or right, can it be moved outside or inside and more
 function getPositionInfo(schema, currentSchema) {
@@ -635,12 +671,19 @@ function getPositionInfo(schema, currentSchema) {
   }
 
   const { parent: parentPath } = splitDotPath(schemaPath.value);
+  const rowStack = getRowStackContext(schema);
 
   // Move inside is allowed only forward
   elementInfo.value.canMoveForwardIn =
     hasContainerProperties(nextSchema) &&
     componentName.value !== 'LxSection' &&
     componentName.value !== 'LxForm';
+
+  // Inside a row only nested stacks can be entered, and stacks can't be nested any deeper
+  if (rowStack.parentIsStack) {
+    elementInfo.value.canMoveForwardIn =
+      getItemDisplayType(nextSchema) === 'stack' && getItemDisplayType(currentSchema) !== 'stack';
+  }
 
   if (elementInfo.value.canMoveForwardIn && nextSchema) {
     let moveInsideTargetPath = [parentPath, nextKey].filter(Boolean).join('.');
@@ -670,9 +713,12 @@ function getPositionInfo(schema, currentSchema) {
     ? parentPath?.split('.')?.slice(0, -1).join('.')
     : null;
   const parentKey = parentPath?.split('.')?.slice(-1)[0] || null;
-  const canMoveOut = !!parentPath && !!parentKey && !!grandParentPath;
-
-  elementInfo.value.moveOut = canMoveOut && !checkIfInsideFilterSection(navigation.value);
+  const needsGrandParentPath = componentName.value === 'LxSection';
+  const canMoveOut = !!parentPath && !!parentKey && (!needsGrandParentPath || !!grandParentPath);
+  elementInfo.value.moveOut =
+    canMoveOut &&
+    !checkIfInsideFilterSection(navigation.value) &&
+    (!rowStack.parentIsStack || !rowStack.parentIsRowStack);
 }
 
 function setPanelTab(tab) {
@@ -698,7 +744,10 @@ function selectElement(e) {
       const candidate = builderRegistry.get(candidateId);
 
       // LxStack and custom item elements are selectable only in template editing mode
-      const isTemplateOnly = candidate?.type === 'LxStack' || !!candidate?.customItemPath;
+      const isTemplateOnly =
+        (candidate?.type === 'LxStack' &&
+          candidate.componentStack.some((x) => x.name === 'LxList')) ||
+        !!candidate?.customItemPath;
       if (!isTemplateOnly || templateMode.value) {
         registryElem = candidate;
         registryId = candidateId;
@@ -762,7 +811,8 @@ function canMoveComponent() {
   return (
     componentName.value === 'LxRow' ||
     componentName.value === 'LxSection' ||
-    !navigation.value.some((nav) => nav.name === 'LxRow')
+    !navigation.value.some((nav) => nav.name === 'LxRow') ||
+    getRowStackContext(schemaModel.value).parentIsStack
   );
 }
 
@@ -949,7 +999,7 @@ function initializeListRowsValueForAddedCustomItem(componentId, listSchemaPath, 
     const targetParent = keys.length > 1 ? getValueByPath(row, keys.slice(0, -1)) : row;
     if (!lxGeneralUtils.isNil(targetParent) && typeof targetParent !== 'object') return;
 
-    setValueByPath(row, keys, CUSTOM_ITEM_DEFAULT_VALUE);
+    setValueByPath(row, keys, INDICATOR_DEFAULT_VALUES[componentId] ?? CUSTOM_ITEM_DEFAULT_VALUE);
   });
 
   model.value = modelClone;
@@ -1170,7 +1220,7 @@ function moveElementOutside(position) {
   if (!parentPath) return;
 
   const { parent: grandParentPath, key: parentKey } = splitDotPath(parentPath);
-  if (!grandParentPath) return;
+
   const schemaClone = lxFormatUtils.objectClone(schemaModel.value);
   const parentSchemaPath = parentPath ? findPositionInSchema(parentPath) : null;
   const grandParentSchemaPath = grandParentPath ? findPositionInSchema(grandParentPath) : null;
@@ -1260,6 +1310,13 @@ function initializeModelValueForAddedComponent(componentId, key, schemaContainer
     const modelClone = lxFormatUtils.objectClone(model.value || {});
     const modelContainerPath = getModelPathFromSchemaPath(schemaContainerPath);
     setValueByPath(modelClone, [...modelContainerPath, key], defaultListItems);
+    model.value = modelClone;
+    emits('update:modelValue', modelClone);
+  }
+  if (INDICATOR_DEFAULT_VALUES[componentId]) {
+    const modelClone = lxFormatUtils.objectClone(model.value || {});
+    const modelContainerPath = getModelPathFromSchemaPath(schemaContainerPath);
+    setValueByPath(modelClone, [...modelContainerPath, key], INDICATOR_DEFAULT_VALUES[componentId]);
     model.value = modelClone;
     emits('update:modelValue', modelClone);
   }
@@ -1509,11 +1566,7 @@ function openAddComponentOptions(id) {
 
   if (componentName.value === 'LxViewLayout') {
     addComponentInside(id);
-  } else if (
-    componentName.value === 'LxForm' ||
-    // componentName.value === 'LxFilters' ||
-    componentName.value === 'LxSection'
-  ) {
+  } else if (componentName.value === 'LxForm' || componentName.value === 'LxSection') {
     if (id === 'LxSection') {
       addComponentInside(id);
     } else if (navigation.value.some((nav) => nav.name === 'LxFilters')) {
@@ -1533,6 +1586,8 @@ function openAddComponentOptions(id) {
     openAddFirstCustomItemConfirm(id);
   } else if (componentName.value === 'LxStack' && customItemPath.value) {
     addComponentInside(id);
+  } else if (componentName.value === 'LxStack') {
+    componentAddModal.value.open();
   } else addComponent(id);
 }
 

@@ -3830,9 +3830,6 @@ const listModelPath = computed(() =>
     :item="model"
     :itemValue="row"
     :itemName="name"
+    :builderOptions="builderOptions"
   />
-
-  <p class="lx-data" v-else-if="selectedComponent === 'text'">
-    {{ model[name] }}
-  </p>
 </template>

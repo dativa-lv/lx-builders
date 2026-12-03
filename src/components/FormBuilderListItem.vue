@@ -31,6 +31,19 @@ const source = computed(() => {
   return { [props.itemName]: resolveListModelPath(modelPath, props.row, props.listPath) };
 });
 
+// Indicator prop value, based on lx.dataSource:
+// 'schema' - only from schema, 'model' - only from model, not set - model overrides schema
+function getProp(key) {
+  const modelItem = source.value?.[props.itemName];
+  // Value can be stored directly in model or as an attribute of the model object
+  const modelValue = key === 'value' ? modelItem?.value || modelItem : modelItem?.[key];
+  const schemaValue = props.itemValue?.lx?.[key];
+  const dataSource = props.itemValue?.lx?.dataSource;
+  if (dataSource === 'schema') return schemaValue;
+  if (dataSource === 'model') return modelValue;
+  return modelValue || schemaValue;
+}
+
 function getElementStyles(item) {
   let res = '';
   if (item?.lx?.stackRow) {
@@ -61,9 +74,9 @@ function getType(itemValue) {
   return 'default';
 }
 
-function listDisplayText(itemValue, item, itemName) {
+function listDisplayText(itemValue) {
   return lxFormatUtils.formatValue(
-    item?.[itemName] || itemValue?.lx?.value,
+    getProp('value'),
     getType(itemValue),
     itemValue?.lx?.texts
       ? { yes: itemValue?.lx?.texts?.valueYes, no: itemValue?.lx?.texts?.valueNo }
@@ -111,7 +124,7 @@ if (props.builderOptions?.useRegistry && isNotComponent(props.itemValue)) {
     v-if="itemValue?.lx?.displayType === 'primaryText'"
     :style="useStyles ? getElementStyles(itemValue) : null"
   >
-    {{ listDisplayText(itemValue, source, itemName) }}
+    {{ listDisplayText(itemValue) }}
   </p>
   <p
     :data-id="id"
@@ -119,87 +132,86 @@ if (props.builderOptions?.useRegistry && isNotComponent(props.itemValue)) {
     v-else-if="itemValue?.lx?.displayType === 'secondaryText'"
     :style="useStyles ? getElementStyles(itemValue) : null"
   >
-    {{ listDisplayText(itemValue, source, itemName) }}
+    {{ listDisplayText(itemValue) }}
   </p>
 
   <LxFlag
     v-else-if="itemValue?.lx?.displayType === 'flag'"
-    :value="source?.[itemName]?.value || source?.[itemName] || itemValue?.lx?.value"
-    :size="source?.[itemName]?.size || itemValue?.lx?.size"
-    :title="source?.[itemName]?.title || itemValue?.lx?.title"
-    :meaningful="source?.[itemName]?.meaningful || itemValue?.lx?.meaningful"
+    :value="getProp('value')"
+    :size="getProp('size')"
+    :title="getProp('title')"
+    :meaningful="getProp('meaningful')"
     :style="useStyles ? getElementStyles(itemValue) : null"
     :builderOptions="builderOptions"
   />
 
   <LxStateDisplay
     v-else-if="itemValue?.lx?.displayType === 'stateDisplay'"
-    :value="source?.[itemName]?.value || source?.[itemName] || itemValue?.lx?.value"
-    :dictionary="source?.[itemName]?.dictionary || itemValue?.lx?.dictionary"
+    :value="getProp('value')"
+    :dictionary="getProp('dictionary')"
     :style="useStyles ? getElementStyles(itemValue) : null"
     :builderOptions="builderOptions"
   />
 
   <LxPersonDisplay
     v-else-if="itemValue?.lx?.displayType === 'personDisplay'"
-    :value="source?.[itemName]?.value || source?.[itemName] || itemValue?.lx?.value"
-    :name="source?.[itemName]?.name || itemValue?.lx?.name"
-    :kind="source?.[itemName]?.kind || itemValue?.lx?.kind"
-    :size="source?.[itemName]?.size || itemValue?.lx?.size"
-    :variant="source?.[itemName]?.variant || itemValue?.lx?.variant"
-    :description="source?.[itemName]?.description || itemValue?.lx?.description"
-    :role="source?.[itemName]?.role || itemValue?.lx?.role"
-    :institution="source?.[itemName]?.institution || itemValue?.lx?.institution"
-    :icon="source?.[itemName]?.icon || itemValue?.lx?.icon"
-    :iconSet="source?.[itemName]?.iconSet || itemValue?.lx?.iconSet"
-    :idAttribute="source?.[itemName]?.idAttribute || itemValue?.lx?.idAttribute"
-    :nameAttribute="source?.[itemName]?.nameAttribute || itemValue?.lx?.nameAttribute"
-    :firstNameAttribute="
-      source?.[itemName]?.firstNameAttribute || itemValue?.lx?.firstNameAttribute
-    "
-    :lastNameAttribute="source?.[itemName]?.lastNameAttribute || itemValue?.lx?.lastNameAttribute"
-    :descriptionAttribute="
-      source?.[itemName]?.descriptionAttribute || itemValue?.lx?.descriptionAttribute
-    "
-    :roleAttribute="source?.[itemName]?.roleAttribute || itemValue?.lx?.roleAttribute"
-    :institutionAttribute="
-      source?.[itemName]?.institutionAttribute || itemValue?.lx?.institutionAttribute
-    "
-    :iconAttribute="source?.[itemName]?.iconAttribute || itemValue?.lx?.iconAttribute"
-    :iconSetAttribute="source?.[itemName]?.iconSetAttribute || itemValue?.lx?.iconSetAttribute"
-    :maxLength="source?.[itemName]?.maxLength || itemValue?.lx?.maxLength"
-    :customAttributes="source?.[itemName]?.customAttributes || itemValue?.lx?.customAttributes"
-    :customRole="source?.[itemName]?.customRole || itemValue?.lx?.customRole"
-    :focusable="source?.[itemName]?.focusable || itemValue?.lx?.focusable"
-    :texts="source?.[itemName]?.texts || itemValue?.lx?.texts"
+    :value="getProp('value')"
+    :name="getProp('name')"
+    :kind="getProp('kind')"
+    :size="getProp('size')"
+    :variant="getProp('variant')"
+    :description="getProp('description')"
+    :role="getProp('role')"
+    :institution="getProp('institution')"
+    :icon="getProp('icon')"
+    :iconSet="getProp('iconSet')"
+    :idAttribute="getProp('idAttribute')"
+    :nameAttribute="getProp('nameAttribute')"
+    :firstNameAttribute="getProp('firstNameAttribute')"
+    :lastNameAttribute="getProp('lastNameAttribute')"
+    :descriptionAttribute="getProp('descriptionAttribute')"
+    :roleAttribute="getProp('roleAttribute')"
+    :institutionAttribute="getProp('institutionAttribute')"
+    :iconAttribute="getProp('iconAttribute')"
+    :iconSetAttribute="getProp('iconSetAttribute')"
+    :maxLength="getProp('maxLength')"
+    :customAttributes="getProp('customAttributes')"
+    :customRole="getProp('customRole')"
+    :focusable="getProp('focusable')"
+    :texts="getProp('texts')"
     :style="useStyles ? getElementStyles(itemValue) : null"
     :builderOptions="builderOptions"
   />
 
   <LxIcon
     v-else-if="itemValue?.lx?.displayType === 'icon'"
-    :value="source?.[itemName]?.value || source?.[itemName] || itemValue?.lx?.value"
-    :iconSet="source?.[itemName]?.iconSet || itemValue?.lx?.iconSet"
-    :variant="source?.[itemName]?.variant || itemValue?.lx?.variant"
-    :customClass="source?.[itemName]?.customClass || itemValue?.lx?.customClass"
-    :animation="source?.[itemName]?.animation || itemValue?.lx?.animation"
-    :meaningful="source?.[itemName]?.meaningful || itemValue?.lx?.meaningful"
-    :title="source?.[itemName]?.title || itemValue?.lx?.title"
-    :desc="source?.[itemName]?.desc || itemValue?.lx?.desc"
-    :texts="source?.[itemName]?.texts || itemValue?.lx?.texts"
+    :value="getProp('value')"
+    :iconSet="getProp('iconSet')"
+    :variant="getProp('variant')"
+    :customClass="getProp('customClass')"
+    :animation="getProp('animation')"
+    :meaningful="getProp('meaningful')"
+    :title="getProp('title')"
+    :desc="getProp('desc')"
+    :texts="getProp('texts')"
     :style="useStyles ? getElementStyles(itemValue) : null"
     :builderOptions="builderOptions"
   />
   <LxBadge
     v-else-if="itemValue?.lx?.displayType === 'badge'"
-    :value="source?.[itemName]?.value || source?.[itemName] || itemValue?.lx?.value"
-    :icon="source?.[itemName]?.icon || itemValue?.lx?.icon"
-    :iconSet="source?.[itemName]?.iconSet || itemValue?.lx?.iconSet"
-    :tooltip="source?.[itemName]?.tooltip || itemValue?.lx?.tooltip"
-    :type="source?.[itemName]?.type || itemValue?.lx?.type"
+    :value="getProp('value')"
+    :icon="getProp('icon')"
+    :iconSet="getProp('iconSet')"
+    :tooltip="getProp('tooltip')"
+    :type="getProp('type')"
     :builderOptions="builderOptions"
   />
-  <p v-else :data-id="id" :style="useStyles ? getElementStyles(itemValue) : null">
-    {{ listDisplayText(itemValue, source, itemName) }}
+  <p
+    v-else
+    :data-id="id"
+    :class="{ 'lx-data': itemValue?.lx?.displayType === 'text' }"
+    :style="useStyles ? getElementStyles(itemValue) : null"
+  >
+    {{ listDisplayText(itemValue) }}
   </p>
 </template>

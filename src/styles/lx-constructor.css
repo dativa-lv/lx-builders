@@ -404,8 +404,7 @@
   background-color: var(--color-purple);
 }
 
-/* When in template mode make empty stack visible/clickable when empty */
-#constructor.template-mode .lx-list-wrapper .lx-stack:empty {
+#constructor .lx-stack:empty {
   min-height: 0.5rem;
   min-width: 0.5rem;
 }

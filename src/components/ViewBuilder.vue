@@ -687,10 +687,10 @@ defineExpose({ validateModel, clearValidations });
                 :orientation="item?.lx?.orientation"
                 :kind="item?.lx?.kind"
                 :mode="item?.lx?.mode"
-                :horizontal-alignment="item?.lx?.horizontalAlignment"
-                :vertical-alignment="item?.lx?.verticalAlignment"
-                :horizontal-config="item?.lx?.horizontalConfig"
-                :vertical-config="item?.lx?.verticalConfig"
+                :horizontalAlignment="item?.lx?.horizontalAlignment"
+                :verticalAlignment="item?.lx?.verticalAlignment"
+                :horizontalConfig="item?.lx?.horizontalConfig"
+                :verticalConfig="item?.lx?.verticalConfig"
               >
                 <template
                   v-for="(nestedItem, nestedItemName) in item?.properties"
@@ -702,10 +702,10 @@ defineExpose({ validateModel, clearValidations });
                     :orientation="nestedItem?.lx?.orientation"
                     :kind="nestedItem?.lx?.kind"
                     :mode="nestedItem?.lx?.mode"
-                    :horizontal-alignment="nestedItem?.lx?.horizontalAlignment"
-                    :vertical-alignment="nestedItem?.lx?.verticalAlignment"
-                    :horizontal-config="nestedItem?.lx?.horizontalConfig"
-                    :vertical-config="nestedItem?.lx?.verticalConfig"
+                    :horizontalAlignment="nestedItem?.lx?.horizontalAlignment"
+                    :verticalAlignment="nestedItem?.lx?.verticalAlignment"
+                    :horizontalConfig="nestedItem?.lx?.horizontalConfig"
+                    :verticalConfig="nestedItem?.lx?.verticalConfig"
                   >
                     <template
                       v-for="(innerNestedItem, innerNestedItemName) in nestedItem?.properties"
@@ -755,10 +755,10 @@ defineExpose({ validateModel, clearValidations });
                 :orientation="item?.lx?.orientation"
                 :kind="item?.lx?.kind"
                 :mode="item?.lx?.mode"
-                :horizontal-alignment="item?.lx?.horizontalAlignment"
-                :vertical-alignment="item?.lx?.verticalAlignment"
-                :horizontal-config="item?.lx?.horizontalConfig"
-                :vertical-config="item?.lx?.verticalConfig"
+                :horizontalAlignment="item?.lx?.horizontalAlignment"
+                :verticalAlignment="item?.lx?.verticalAlignment"
+                :horizontalConfig="item?.lx?.horizontalConfig"
+                :verticalConfig="item?.lx?.verticalConfig"
               >
                 <template
                   v-for="(nestedItem, nestedItemName) in item?.properties"
@@ -770,10 +770,10 @@ defineExpose({ validateModel, clearValidations });
                     :orientation="nestedItem?.lx?.orientation"
                     :kind="nestedItem?.lx?.kind"
                     :mode="nestedItem?.lx?.mode"
-                    :horizontal-alignment="nestedItem?.lx?.horizontalAlignment"
-                    :vertical-alignment="nestedItem?.lx?.verticalAlignment"
-                    :horizontal-config="nestedItem?.lx?.horizontalConfig"
-                    :vertical-config="nestedItem?.lx?.verticalConfig"
+                    :horizontalAlignment="nestedItem?.lx?.horizontalAlignment"
+                    :verticalAlignment="nestedItem?.lx?.verticalAlignment"
+                    :horizontalConfig="nestedItem?.lx?.horizontalConfig"
+                    :verticalConfig="nestedItem?.lx?.verticalConfig"
                   >
                     <template
                       v-for="(innerNestedItem, innerNestedItemName) in nestedItem?.properties"
@@ -890,10 +890,15 @@ defineExpose({ validateModel, clearValidations });
           :orientation="row?.lx?.orientation"
           :kind="row?.lx?.kind"
           :mode="row?.lx?.mode"
-          :horizontal-alignment="row?.lx?.horizontalAlignment"
-          :vertical-alignment="row?.lx?.verticalAlignment"
-          :horizontal-config="row?.lx?.horizontalConfig"
-          :vertical-config="row?.lx?.verticalConfig"
+          :horizontalAlignment="row?.lx?.horizontalAlignment"
+          :verticalAlignment="row?.lx?.verticalAlignment"
+          :horizontalConfig="row?.lx?.horizontalConfig"
+          :verticalConfig="row?.lx?.verticalConfig"
+          :builderOptions="{
+            schemaPath: `${name}`,
+            componentStack: [{ id, name: 'LxViewLayout' }],
+            useRegistry: builderOptions?.useRegistry,
+          }"
         >
           <template
             v-for="(item, itemName) in schema?.properties?.[name]?.properties"
@@ -905,10 +910,18 @@ defineExpose({ validateModel, clearValidations });
               :orientation="item?.lx?.orientation"
               :kind="item?.lx?.kind"
               :mode="item?.lx?.mode"
-              :horizontal-alignment="item?.lx?.horizontalAlignment"
-              :vertical-alignment="item?.lx?.verticalAlignment"
-              :horizontal-config="item?.lx?.horizontalConfig"
-              :vertical-config="item?.lx?.verticalConfig"
+              :horizontalAlignment="item?.lx?.horizontalAlignment"
+              :verticalAlignment="item?.lx?.verticalAlignment"
+              :horizontalConfig="item?.lx?.horizontalConfig"
+              :verticalConfig="item?.lx?.verticalConfig"
+              :builderOptions="{
+                schemaPath: `${name}.${itemName}`,
+                componentStack: [
+                  { id, name: 'LxViewLayout' },
+                  { id: `${id}-${name}`, name: 'LxStack' },
+                ],
+                useRegistry: builderOptions?.useRegistry,
+              }"
             >
               <template
                 v-for="(item2, itemName2) in schema?.properties?.[name]?.properties?.[itemName]
@@ -917,6 +930,7 @@ defineExpose({ validateModel, clearValidations });
               >
                 <LxFormBuilderItem
                   v-if="model?.[name]"
+                  :id="`${id}-${name}-${itemName}-${itemName2}`"
                   v-model="model[name][itemName]"
                   :schema="schema?.properties?.[name]?.properties?.[itemName]"
                   :displaySchema="displaySchema?.properties?.[name]?.properties?.[itemName]"
@@ -927,6 +941,15 @@ defineExpose({ validateModel, clearValidations });
                   :vv="vv"
                   :texts="displayTexts"
                   :validations="validations?.[name]?.[itemName]"
+                  :builderOptions="{
+                    schemaPath: `${name}.${itemName}`,
+                    componentStack: [
+                      { id, name: 'LxViewLayout' },
+                      { id: `${id}-${name}`, name: 'LxStack' },
+                      { id: `${id}-${name}-${itemName}`, name: 'LxStack' },
+                    ],
+                    useRegistry: builderOptions?.useRegistry,
+                  }"
                   @rowActionClick="
                     (a, b, c, d) => rowActionClicked(a, b, `${name}.${itemName}.${c}`, d)
                   "
@@ -936,6 +959,7 @@ defineExpose({ validateModel, clearValidations });
             </LxStack>
             <LxFormBuilderItem
               v-else-if="item?.lx?.displayType !== 'stack' && model"
+              :id="`${id}-${name}`"
               v-model="model[name]"
               :schema="schema?.properties?.[name]"
               :displaySchema="displaySchema?.properties?.[name]"
@@ -946,6 +970,14 @@ defineExpose({ validateModel, clearValidations });
               :vv="vv"
               :texts="displayTexts"
               :validations="validations?.[name]"
+              :builderOptions="{
+                schemaPath: `${name}`,
+                componentStack: [
+                  { id, name: 'LxViewLayout' },
+                  { id: `${id}-${name}`, name: 'LxStack' },
+                ],
+                useRegistry: builderOptions?.useRegistry,
+              }"
               @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, `${name}.${c}`, d)"
               @emit="(a, b, c, d) => componentEmit(a, `${name}.${b}`, c, d)"
             />

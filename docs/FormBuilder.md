@@ -856,6 +856,12 @@ There are 2 ways to define LxList customItem layout:
 | 'badge' | 'string', 'object' | Displays badge using  LxBadge | 
 | `not-defined` | 'string' | Displays value using basic text | 
 
+
+Component display types (`flag`, `stateDisplay`, `personDisplay`, `icon`, `badge`) and text display types (`primaryText`, `secondaryText`, `text`) can use `lx.dataSource` to define where their props (including `value`) are taken from:
+- `'schema'` - props are taken only from `lx` attributes in schema, e.g. `lx.value`
+- `'model'` - props are taken only from the model, either as a value or as an object, e.g. `{ value: 'Text', type: 'good', icon: 'info' }`
+- not defined - model values override `lx` attributes in schema
+
 ### hasCustomItems === 'default'
 
 This variant is designed to display a flat object elements. Element attributes are defined in the `items.properties` attribute and special keywords are used to define the layout. 

@@ -266,6 +266,9 @@ export function getNewItemSchema(id) {
       return {
         type: 'string',
         title: 'New Text',
+        lx: {
+          displayType: 'text',
+        },
       };
 
     case 'LxStateDisplay':
@@ -315,7 +318,7 @@ export function getNewItemSchema(id) {
       };
     case 'LxStack':
       return {
-        type: 'string',
+        type: 'object',
         title: 'New LxStack',
         lx: {
           displayType: 'stack',
@@ -414,6 +417,51 @@ export function getLXComponents() {
       id: 'LxMarkdownTextArea',
       name: 'LxMarkdownTextArea',
       usageGroup: 'inputs',
+    },
+    {
+      id: 'primaryText',
+      name: 'Primary text',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'secondaryText',
+      name: 'Secondary text',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'defaultText',
+      name: 'Text',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'LxBadge',
+      name: 'LxBadge',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'LxFlag',
+      name: 'LxFlag',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'LxIcon',
+      name: 'LxIcon',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'LxPersonDisplay',
+      name: 'LxPersonDisplay',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'LxStateDisplay',
+      name: 'LxStateDisplay',
+      usageGroup: 'indicators',
+    },
+    {
+      id: 'LxStack',
+      name: 'LxStack',
+      usageGroup: 'indicators',
     },
   ];
 }

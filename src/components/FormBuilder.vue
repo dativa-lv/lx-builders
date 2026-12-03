@@ -650,6 +650,13 @@ defineExpose({ validateModel, clearValidations, componentSelect });
           :verticalAlignment="row?.lx?.verticalAlignment"
           :horizontalConfig="row?.lx?.horizontalConfig"
           :verticalConfig="row?.lx?.verticalConfig"
+          :builderOptions="{
+            schemaPath: `${builderOptions?.schemaPath}.${name}`,
+            componentStack: builderOptions?.componentStack?.concat([
+              { id: `${id}-${name}-wrapper`, name: 'LxRow' },
+            ]),
+            useRegistry: builderOptions?.useRegistry,
+          }"
         >
           <template
             v-for="(item, itemName) in displaySchema?.properties[name]?.properties"
@@ -657,7 +664,7 @@ defineExpose({ validateModel, clearValidations, componentSelect });
           >
             <LxStack
               v-if="componentSelect(item, itemName) === 'stack'"
-              :id="`${id}-${itemName}`"
+              :id="`${id}-${name}-${itemName}`"
               :orientation="item?.lx?.orientation"
               :kind="item?.lx?.kind"
               :mode="item?.lx?.mode"
@@ -665,6 +672,14 @@ defineExpose({ validateModel, clearValidations, componentSelect });
               :verticalAlignment="item?.lx?.verticalAlignment"
               :horizontalConfig="item?.lx?.horizontalConfig"
               :verticalConfig="item?.lx?.verticalConfig"
+              :builderOptions="{
+                schemaPath: `${builderOptions?.schemaPath}.${name}.${itemName}`,
+                componentStack: builderOptions?.componentStack?.concat([
+                  { id: `${id}-${name}-wrapper`, name: 'LxRow' },
+                  { id: `${id}-${name}`, name: 'LxStack' },
+                ]),
+                useRegistry: builderOptions?.useRegistry,
+              }"
             >
               <template
                 v-for="(nestedItem, nestedItemName) in displaySchema?.properties[name]?.properties[
@@ -685,6 +700,15 @@ defineExpose({ validateModel, clearValidations, componentSelect });
                   :texts="displayTexts"
                   :parentName="`${name}.${itemName}`"
                   :validations="validations?.[name]?.[itemName]"
+                  :builderOptions="{
+                    schemaPath: `${builderOptions?.schemaPath}.${name}.${itemName}`,
+                    componentStack: builderOptions?.componentStack?.concat([
+                      { id: `${id}-${name}-wrapper`, name: 'LxRow' },
+                      { id: `${id}-${name}`, name: 'LxStack' },
+                      { id: `${id}-${name}-${itemName}`, name: 'LxStack' },
+                    ]),
+                    useRegistry: builderOptions?.useRegistry,
+                  }"
                   @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, c, d)"
                   @emit="(a, b, c, d) => componentEmit(a, b, c, d)"
                   @filterBuilderFilter="emits('filterBuilderFilter')"
@@ -704,6 +728,14 @@ defineExpose({ validateModel, clearValidations, componentSelect });
               :parentName="name"
               :texts="displayTexts"
               :validations="validations?.[name]"
+              :builderOptions="{
+                schemaPath: `${builderOptions?.schemaPath}.${name}`,
+                componentStack: builderOptions?.componentStack?.concat([
+                  { id: `${id}-${name}-wrapper`, name: 'LxRow' },
+                  { id: `${id}-${name}`, name: 'LxStack' },
+                ]),
+                useRegistry: builderOptions?.useRegistry,
+              }"
               @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, c, d)"
               @emit="(a, b, c, d) => componentEmit(a, b, c, d)"
               @filterBuilderFilter="emits('filterBuilderFilter')"

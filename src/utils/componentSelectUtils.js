@@ -36,7 +36,6 @@ export const otherSelectRules = [
     component: 'dataVisualizer',
   },
   { displayType: 'file', types: ['array'], component: 'file' },
-  { displayType: 'text', types: ['string'], component: 'text' },
   { displayType: 'dateTimeRange', types: ['object'], component: 'dateTimeRange' },
   { displayType: 'infoBox', types: ['object'], component: 'infoBox' },
   { displayType: 'card', types: ['boolean'], component: 'card' },
@@ -110,6 +109,7 @@ function isIndicatorComponent(displayType) {
   const indicatorDisplayTypes = [
     'primaryText',
     'secondaryText',
+    'text',
     'flag',
     'stateDisplay',
     'personDisplay',

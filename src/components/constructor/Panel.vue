@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import {
   LxButton,
   LxDropDownMenu,
@@ -164,6 +164,7 @@ const textsDefault = {
   autoSize: 'Automātisks izmērs (auto)',
   sizeRatio: 'Izmēra proporcija',
   modelPathAttributeError: 'Atribūts nedrīkst būt tukšs un saturēt punktus vai atstarpes',
+  dataSourceModel: 'Vērtības no datiem',
   validations: {
     required: 'Lauks ir obligāts',
     unique: 'Vērtībai jābūt unikālai',
@@ -253,6 +254,12 @@ const usageGroupDefinitions = computed(() => [
     badgeTitle: displayTexts.value?.lists,
     expanded: true,
   },
+  {
+    id: 'indicators',
+    name: displayTexts.value?.indicators,
+    badgeTitle: displayTexts.value?.indicators,
+    expanded: true,
+  },
 ]);
 
 const lxComponents = ref(getLXComponents());
@@ -308,6 +315,19 @@ function canAddStack() {
   return props.navigation.filter((x) => x.name === 'LxStack')?.length < 2;
 }
 
+// no more than 2 consecutive LxStack components
+function canAddStackInSchema() {
+  const stack = props.navigation || [];
+  const last = stack[stack.length - 1]?.name;
+  const secondLast = stack[stack.length - 2]?.name;
+  const thirdLast = stack[stack.length - 3]?.name;
+
+  return !(
+    (last === 'LxStack' && secondLast === 'LxStack') ||
+    (secondLast === 'LxStack' && thirdLast === 'LxStack')
+  );
+}
+
 const componentItems = computed(() => {
   if (!props.componentName || props.componentName === 'LxListItem') return [];
   // if LxList in template mode or user is changing custom item, show display components
@@ -317,12 +337,12 @@ const componentItems = computed(() => {
         ...x,
         clickable: x.id !== 'LxStack' || canAddStack(),
       }))
-      .filter((x) => x.clickable !== false);
+      .filter((x) => x.clickable);
   }
   let res = [...lxComponents.value];
   res = res.map((x) => ({
     ...x,
-    clickable: props.componentName !== 'LxForm',
+    clickable: props.componentName !== 'LxForm' && (x.id !== 'LxStack' || canAddStackInSchema()),
   }));
 
   res.push(
@@ -387,21 +407,114 @@ function propsToSchema(component, propValues) {
     builder(res, propValues);
   }
 
+  // Indicators that use schema as data source keep their value in schema too
+  if (res.lx?.dataSource === 'schema') {
+    res.lx.value = propValues?.value;
+  }
+
   return res;
 }
 
-// Watch props, and change schema accordingly
+// Convert indicator props to model value, e.g. { value, type, icon }
+function propsToModel(component, propValues) {
+  const res = { lx: {} };
+  COMPONENT_SCHEMA_BUILDERS[component]?.(res, propValues);
+  const { displayType, ...indicatorProps } = res.lx;
+  return lxFormatUtils.objectClone({ value: propValues?.value, ...indicatorProps });
+}
+
+const isModelDataSource = computed(() => props.componentModel?.lx?.dataSource === 'model');
+
+const isModelObject = computed(
+  () =>
+    typeof props.selectedModel === 'object' &&
+    props.selectedModel !== null &&
+    !Array.isArray(props.selectedModel)
+);
+
+// Text indicators are registered with FormBuilderListItem props (without value and other indicator props)
+const isTextIndicator = computed(() =>
+  ['primaryText', 'secondaryText', 'text'].includes(props.componentModel?.lx?.displayType)
+);
+
+// Rendered indicator value, texts resolve it from schema and model the same way as FormBuilderListItem
+const indicatorValue = computed(() => {
+  if (!isTextIndicator.value) return props.componentProps?.value;
+
+  const schemaValue = props.componentModel?.lx?.value;
+  const modelValue = isModelObject.value ? props.selectedModel.value : props.selectedModel;
+  const dataSource = props.componentModel?.lx?.dataSource;
+  if (dataSource === 'schema') return schemaValue;
+  if (dataSource === 'model') return modelValue;
+  return modelValue || schemaValue;
+});
+
+// Watch props, and change schema accordingly. Model values are not edited in the panel, so they are never written here
 watch(
   () => props.componentProps,
   (newVal) => {
-    const res = propsToSchema(props.componentName, newVal);
+    // Text indicators have only value, which is not edited in the panel
+    if (isTextIndicator.value) return;
 
     if (props.componentName === 'LxViewLayout') {
       emits('update:viewLayout', newVal?.kind);
-    } else emits('update:componentModel', res);
+      return;
+    }
+
+    const isModelValues = isModelDataSource.value && !props.schemaInfo?.isInsideCustomItemsList;
+    if (!isModelValues) {
+      emits('update:componentModel', propsToSchema(props.componentName, newVal));
+    }
   },
   { deep: true }
 );
+
+// Plain view indicators can use either schema or model as their data source
+const hasDataSourceToggle = computed(
+  () =>
+    !props.isDemoMode &&
+    !props.schemaInfo?.isInsideCustomItemsList &&
+    [
+      'badge',
+      'flag',
+      'icon',
+      'stateDisplay',
+      'personDisplay',
+      'primaryText',
+      'secondaryText',
+      'text',
+    ].includes(props.componentModel?.lx?.displayType)
+);
+
+// Values from model are edited only in the model editor, panel is for schema editing
+const hasModelValues = computed(() => hasDataSourceToggle.value && isModelDataSource.value);
+
+function toggleDataSource(useModel) {
+  const lx = { ...props.componentModel?.lx, dataSource: useModel ? 'model' : 'schema' };
+
+  // Fill the schema value with the current one, so the indicator looks the same after switching
+  if (!useModel && lxGeneralUtils.isNil(lx.value)) {
+    lx.value = indicatorValue.value;
+  }
+
+  emits('update:componentModel', { ...props.componentModel, lx });
+
+  // Fill an empty model with current values, so the indicator looks the same after switching.
+  // Existing model data is never overwritten.
+  if (useModel && lxGeneralUtils.isNil(props.selectedModel)) {
+    emits(
+      'update:selectedModel',
+      isTextIndicator.value
+        ? indicatorValue.value
+        : propsToModel(props.componentName, props.componentProps)
+    );
+  }
+
+  // refresh the component view after changing the data source
+  nextTick(() => {
+    emits('componentChange', props.navigation[props.navigation.length - 1]);
+  });
+}
 
 const componentPropsModel = computed({
   get() {
@@ -814,6 +927,10 @@ function getItemsForAttributeType(attributeType) {
               :selectedModel="selectedModel"
               :texts="displayTexts"
               :isDemoMode="isDemoMode"
+              :hideValueProps="hasModelValues"
+              :hasDataSourceToggle="hasDataSourceToggle"
+              :isModelDataSource="isModelDataSource"
+              @toggleDataSource="toggleDataSource"
               @error="(x) => emits('error', x)"
               @update:selectedModel="(x) => emits('update:selectedModel', x)"
             />
