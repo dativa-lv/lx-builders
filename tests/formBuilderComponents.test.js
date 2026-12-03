@@ -285,8 +285,8 @@ test('indicator flag', async () => {
   await vi.waitFor(() => {
     expect(wrapper.find('.lx-flag').exists()).toBe(true);
   });
-  expect(wrapper.find('.lx-flag').classes()).toContain('lx-large');
-  expect(wrapper.find('.lx-flag').attributes('aria-label')).toBe('Latvia');
+  expect(wrapper.find('.lx-flag').classes()).toContain('lx-flag-l');
+  expect(wrapper.find('.lx-flag .lx-flag-image').attributes('aria-label')).toBe('Latvia');
 });
 
 test('indicator stateDisplay', async () => {
