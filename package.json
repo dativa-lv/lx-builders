@@ -71,6 +71,7 @@
     "ajv": "^8.5.0"
   },
   "overrides": {
+    "dompurify": "3.5.0"
   },
   "peerDependencies": {
     "vue": "^3.5.17",

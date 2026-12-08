@@ -11,7 +11,7 @@
 .lx-panel > .panel-side .config-header {
   height: var(--row-size);
   background-color: var(--color-layout-background);
-  padding: 0 0.5rem;
+  padding: var(--space-0) var(--space-0500);
   border-radius: var(--popover-item-border-radius-outer) var(--popover-item-border-radius-outer) var(--popover-item-border-radius-inner) var(--popover-item-border-radius-inner);
 }
 
@@ -207,7 +207,7 @@
   grid-column: 1 / 3;
   overflow: auto;
   background-color: var(--color-region-2);
-  margin: 0;
+  margin: var(--space-0);
 }
 
 .import-switcher {
@@ -232,8 +232,8 @@
   font-weight: 400;
   min-height: 0;
   align-self: center;
-  padding: 0;
-  margin: 0;
+  padding: var(--space-0);
+  margin: var(--space-0);
 }
 
 .custom-auto-complete-item-with-icon svg {
@@ -258,6 +258,7 @@
 
 .lx-panel > .panel-side .config-header.has-selected-element.is-demo-mode {
   cursor: default;
+  padding: var(--space-0) var(--space-0500);
 }
 
 .lx-panel > .panel-side .config-header.has-selected-element:not(.is-demo-mode):has(.lx-context-container:hover),
