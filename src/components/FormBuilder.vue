@@ -621,15 +621,21 @@ defineExpose({ validateModel, clearValidations, componentSelect });
       <LxPlaceholder v-if="componentSelect(row, name) === 'lxPlaceholder'" class="lx-placeholder" />
       <LxRow
         v-else-if="row?.lx?.displayType !== 'section'"
+        :id="`${id}-${name}-wrapper`"
         :label="
           displaySchema?.properties[name]?.title ? displaySchema?.properties[name]?.title : name
         "
         :rowSpan="displaySchema?.properties[name]?.lx?.rowSpan"
         :columnSpan="displaySchema?.properties[name]?.lx?.columnSpan"
+        :hideLabel="displaySchema?.properties[name]?.lx?.hideLabel"
         :required="isRequiredRow(name)"
-        :inputId="builderOptions?.useRegistry ? undefined : `${id}-${name}`"
-        :id="`${id}-${name}-wrapper`"
+        :inputId="
+          displaySchema?.properties[name]?.lx?.inputId ||
+          (builderOptions?.useRegistry ? undefined : `${id}-${name}`)
+        "
+        :orientation="displaySchema?.properties[name]?.lx?.orientation"
         :actionDefinitions="displaySchema?.properties[name]?.lx?.rowActionDefinitions"
+        :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.rowActionGroupDefinitions"
         :builderOptions="{
           schemaPath: `${builderOptions?.schemaPath}.${name}`,
           componentStack: builderOptions?.componentStack?.concat([

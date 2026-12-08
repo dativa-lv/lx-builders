@@ -201,6 +201,12 @@ const props = defineProps({
     default: undefined,
   },
   /**
+   * Enable fast filter editing.
+   * @type {Boolean}
+   * @since 2.3.17
+   */
+  enableFilterEditing: { type: Boolean, default: false },
+  /**
    * The object containing text translations.
    * @type {Object}
    * @since 1.9.0-beta.3
@@ -227,6 +233,8 @@ const emits = defineEmits([
   'filter',
   'resetFilters',
   'fastFilterClick',
+  'saveFilter',
+  'editFilter',
   'update:expanded',
   'rowActionClick',
   'emit',
@@ -538,12 +546,15 @@ defineExpose({
     :badgeType="badgeType"
     :badgeTitle="badgeTitle"
     :columnCount="columnCount || 3"
+    :enableFilterEditing="enableFilterEditing"
     :hasShortlistReset="hasShortlistReset"
     :texts="displayTexts"
     :builderOptions="builderOptions"
     @filter="filter"
     @resetFilters="() => emits('resetFilters')"
     @fastFilterClick="(e) => emits('fastFilterClick', e)"
+    @saveFilter="(e) => emits('saveFilter', e)"
+    @editFilter="(e) => emits('editFilter', e)"
   >
     <LxFormBuilder
       ref="formBuilder"

@@ -39,6 +39,9 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 
 - `rowSpan` - LxRow `rowSpan` prop
 - `columnSpan` - LxRow `columnSpan` prop
+- `hideLabel` - Hides the LxRow label
+- `orientation` - LxRow orientation
+- `inputId` - LxRow input association
 - `tooltip` - Component `tooltip` prop
 - `disabled` - Component `disabled` prop
 - `placeholder` - LxTextInput, LxTextArea, LxValuePicker `placeholder` prop
@@ -47,6 +50,8 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 - `texts` - Component `texts` prop
 - `rowActionDefinitions` - LxRow `actionDefinitions` prop
   - `@rowActionClick` event available to handle LxRow action clicks.
+- `rowActionGroupDefinitions` - LxRow `actionGroupDefinitions` prop
+
 
 <br>
 
@@ -66,10 +71,12 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 - `convertToString` - LxInput `convertToString` prop
 - `signed` - LxTextInput `signed` prop form `mask="decimal"`
 - `customMaskValue` - LxTextInput `customMaskValue` prop. Used only when `mask` prop is `custom`
+- `autocomplete` - LxTextInput `autocomplete` prop
+- `options` - LxTextInput `options` prop
 - `helperText` - LxTextInput `helperText` prop
 - `helperTextKind` - LxTextInput `helperTextKind` prop
 
-### for `type="string"` and `lx.kind="multiple"`
+### for `type="string"` and `lx.kind="multiline"`
 - `rows` - LxTextArea `rows` prop
 - `dynamicHeight` - LxTextArea `dynamicHeight` prop
 - `helperText` - LxTextArea `helperText` prop
@@ -87,6 +94,9 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 - `stickyToolbar` - LxValuePicker `stickyToolbar` prop
 - `helperText` - LxValuePicker `helperText` prop
 - `helperTextKind` - LxValuePicker `helperTextKind` prop
+- `groupId` - LxValuePicker `groupId` prop
+- `standalone` - LxValuePicker `standalone` prop
+- `searchString` - LxValuePicker `searchString` prop
 
 ### `type="string"` and (`format="date"` or `format="time"` or `format="date-time"`)
 - `minDate` - LxDateTimePicker `minDate` prop
@@ -122,6 +132,9 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 - `searchAttributes` - LxValuePicker `searchAttributes` prop
 - `helperText` - LxValuePicker `helperText` prop
 - `helperTextKind` - LxValuePicker `helperTextKind` prop
+- `groupId` - LxValuePicker `groupId` prop
+- `standalone` - LxValuePicker `standalone` prop
+- `searchString` - LxValuePicker `searchString` prop
 - `displayType` -  determines the way how array is displayed ('default' || 'list' || 'listModal' || 'table' || 'tableModal')
   - if `displayType = 'list'` || `displayType = 'listModal'`
     - `idAttribute` - LxList `idAttribute` prop
@@ -147,12 +160,14 @@ For more LX features, use custom schema attribute `lx` with these parameters:
     - `hasSearch` - LxList `hasSearch` prop
     - `searchString` - LxList `searchString` prop
     - `searchSide` - LxList `searchSide` prop
+    - `searchItems` - LxList `searchItems` prop
     - `loading` - LxList `loading` prop
     - `busy` - LxList `busy` prop
     - `hideFilteredItems` - LxList `hideFilteredItems` prop
     - `texts` - LxList `texts` prop
     - `emptyStateIcon` - LxList `emptyStateIcon` prop
-    - `includeUnspecifiedGroup` - LxList `includeUnspecifiedGroup` prop
+    - `includeUnspecifiedGroups` - LxList `includeUnspecifiedGroups` prop
+    - `labelId` - LxList `labelId` prop
     - `toolbarActionDefinitions` - LxList `toolbarActionDefinitions` prop
     - `actionsLayout` - LxList `actionsLayout` prop
     - `emptyStateActionDefinitions` - LxList `emptyStateActionDefinitions` prop
@@ -160,7 +175,7 @@ For more LX features, use custom schema attribute `lx` with these parameters:
     - `hasSelecting` - LxList `hasSelecting` prop
     - `selectionKind` - LxList `selectionKind` prop
     - `selectionActionDefinitions` - LxList `selectionActionDefinitions` prop
-    - `itemStates` - LxList `itemStates` prop
+    - `itemsStates` - LxList `itemsStates` prop
     - `mode` - LxList `mode` prop
     - `searchMode` - LxList `searchMode` prop
     - `hasSkipLink` - LxList `hasSkipLink` prop
@@ -171,6 +186,11 @@ For more LX features, use custom schema attribute `lx` with these parameters:
     - `busy` - LxDataGrid `busy` prop
     - `skeletonRowCount` - LxDataGrid `skeletonRowCount` prop
     - `showHeader` - LxDataGrid `showHeader` prop
+    - `showToolbar` - LxDataGrid `showToolbar` prop; explicitly set `false` to hide the toolbar
+    - `showItemsCountSelector` - LxDataGrid `showItemsCountSelector` prop
+    - `pageCurrent` - LxDataGrid `pageCurrent` prop
+    - `clickableRole` - LxDataGrid `clickableRole` prop
+    - `actionAdditionalParameter` - LxDataGrid `actionAdditionalParameter` prop
     - `showStatusbar` - LxDataGrid `showStatusbar` prop
     - `showAllColumns` - LxDataGrid `showAllColumns` prop
     - `hasSorting` - LxDataGrid `hasSorting` prop
@@ -195,6 +215,7 @@ For more LX features, use custom schema attribute `lx` with these parameters:
     - `hasSearch` - LxDataGrid `hasSearch` prop
     - `searchMode` - LxDataGrid `searchMode` prop
     - `searchString` - LxDataGrid `searchString` prop
+    - `searchItems` - LxDataGrid `searchItems` prop
     - `locale` - LxDataGrid `locale` prop
     - `fullBleed` - LxDataGrid `fullBleed` prop
     - `badgeDefinitions` - LxDataGrid `badgeDefinitions` prop
@@ -204,6 +225,8 @@ For more LX features, use custom schema attribute `lx` with these parameters:
     - `selectableAttribute` - LxDataGrid `selectableAttribute` prop
 ### `type="boolean"`
 - `size` - LxToggle `size` prop
+- `label` - LxToggle accessible label
+- `role` - LxToggle `role` prop
 - `labelOn` - LxToggle on slot text
 - `labelOff` - LxToggle off slot text
 - `labelIndeterminate` - LxToggle indeterminate slot text
@@ -1083,13 +1106,13 @@ In this example in form there is going to be 3 input fields:
 
 ### LxAutoComplete
  
-`type='string'` for single selection, or `type='array'` for multiple selection mode
 ```js
 {
   autoComplete: {
     type: 'string',
+    readOnly: false,
     lx: {
-      displayType: 'autoComplete'
+      displayType: 'autoComplete',
       items:  [{id: 'one', name: 'One'}, {id: 'two', name: 'Two'}],
       idAttribute: 'id',
       nameAttribute: 'name',
@@ -1100,16 +1123,17 @@ In this example in form there is going to be 3 input fields:
       queryDebounce: 200,
       placeholder: null,
       tooltip: 'AutoComplete tooltip',
-      readOnly: false,
+      tooltipAttribute: null,
       disabled: false,
       loading: false,
       hasDetails: false,
       detailMode: 'simple',
-      variant: 'default',
       preloadedItems: null,
+      required: false,
       labelId: null,
       hasSelectAll: false,
       searchAttributes: null,
+      searchString: null,
       enableAdditionalText: false,
       helperText: null,
       helperTextKind: 'label',
@@ -1355,6 +1379,8 @@ schema:
       disabled: false,
       timeAdjust: false,
       rangeMonth: 'next',
+      required: false,
+      labelId: null,
       clearIfNotExact: false,
       helperText: null,
       helperTextKind: 'label',

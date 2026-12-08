@@ -388,6 +388,8 @@ const listModelPath = computed(() =>
     v-model="model[name]"
     :builderOptions="builderOptions"
     @keyup.enter="emits('filterBuilderFilter')"
+    :required="displaySchema?.properties[name]?.lx?.required"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
   />
   <LxTextArea
     v-else-if="selectedComponent === 'textArea'"
@@ -407,6 +409,8 @@ const listModelPath = computed(() =>
     v-model="model[name]"
     :builderOptions="builderOptions"
     @keyup.enter="emits('filterBuilderFilter')"
+    :required="displaySchema?.properties[name]?.lx?.required"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
   />
   <LxDateTimePicker
     v-else-if="selectedComponent === 'dateTimePicker'"
@@ -433,6 +437,8 @@ const listModelPath = computed(() =>
     :invalidation-message="invalidMessage"
     :builderOptions="builderOptions"
     v-model="model[name]"
+    :required="displaySchema?.properties[name]?.lx?.required"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
   />
   <LxTextInput
     v-else-if="selectedComponent === 'textInputInteger'"
@@ -455,6 +461,12 @@ const listModelPath = computed(() =>
     v-model="model[name]"
     :builderOptions="builderOptions"
     @keyup.enter="emits('filterBuilderFilter')"
+    :required="displaySchema?.properties[name]?.lx?.required"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
+    :autocomplete="displaySchema?.properties[name]?.lx?.autocomplete"
+    :customMaskValue="displaySchema?.properties[name]?.lx?.customMaskValue"
+    :options="displaySchema?.properties[name]?.lx?.options"
+    :signed="displaySchema?.properties[name]?.lx?.signed"
   />
   <LxToggle
     v-else-if="selectedComponent === 'toggle'"
@@ -470,6 +482,10 @@ const listModelPath = computed(() =>
     :texts="displaySchema?.properties[name]?.lx?.texts"
     :builderOptions="builderOptions"
     v-model="model[name]"
+    :label="displaySchema?.properties[name]?.lx?.label"
+    :role="displaySchema?.properties[name]?.lx?.role"
+    :required="displaySchema?.properties[name]?.lx?.required"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
   >
     <template #on>
       <span v-if="row?.lx?.labelOn">{{ row?.lx?.labelOn }}</span>
@@ -519,6 +535,11 @@ const listModelPath = computed(() =>
     :invalidation-message="invalidMessage"
     :builderOptions="builderOptions"
     v-model="model[name]"
+    :required="displaySchema?.properties[name]?.lx?.required"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
+    :groupId="displaySchema?.properties[name]?.lx?.groupId"
+    :standalone="displaySchema?.properties[name]?.lx?.standalone"
+    :searchString="displaySchema?.properties[name]?.lx?.searchString"
   >
     <template
       #customItem="item"
@@ -641,7 +662,11 @@ const listModelPath = computed(() =>
           :label="item?.title || itemName"
           :rowSpan="item?.lx?.rowSpan"
           :columnSpan="item?.lx?.columnSpan"
-          :action-definitions="item?.lx?.actionDefinitions"
+          :hideLabel="item?.lx?.hideLabel"
+          :orientation="item?.lx?.orientation"
+          :inputId="item?.lx?.inputId"
+          :actionDefinitions="item?.lx?.rowActionDefinitions ?? item?.lx?.actionDefinitions"
+          :actionGroupDefinitions="item?.lx?.rowActionGroupDefinitions"
           @actionClick="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
         >
           <LxTextInput
@@ -664,6 +689,8 @@ const listModelPath = computed(() =>
             :helperTextKind="item?.lx?.helperTextKind"
             :texts="item?.lx?.texts"
             v-model="model[name][itemName]"
+            :required="item?.lx?.required"
+            :labelId="item?.lx?.labelId"
           />
           <LxTextArea
             v-if="componentSelect(item, itemName) === 'textArea'"
@@ -678,6 +705,8 @@ const listModelPath = computed(() =>
             :helperTextKind="item?.lx?.helperTextKind"
             :texts="item?.lx?.texts"
             v-model="model[name][itemName]"
+            :required="item?.lx?.required"
+            :labelId="item?.lx?.labelId"
           />
           <LxTextInput
             v-else-if="componentSelect(item, itemName) === 'textInputInteger'"
@@ -696,6 +725,11 @@ const listModelPath = computed(() =>
             :helperTextKind="item?.lx?.helperTextKind"
             :texts="item?.lx?.texts"
             v-model="model[name][itemName]"
+            :required="item?.lx?.required"
+            :labelId="item?.lx?.labelId"
+            :autocomplete="item?.lx?.autocomplete"
+            :customMaskValue="item?.lx?.customMaskValue"
+            :options="item?.lx?.options"
           />
           <LxToggle
             v-else-if="componentSelect(item, itemName) === 'toggle'"
@@ -707,6 +741,10 @@ const listModelPath = computed(() =>
             :readOnly="isReadOnly(item)"
             :texts="item?.lx?.texts"
             v-model="model[name][itemName]"
+            :label="item?.lx?.label"
+            :role="item?.lx?.role"
+            :required="item?.lx?.required"
+            :labelId="item?.lx?.labelId"
           />
           <LxDateTimePicker
             v-else-if="componentSelect(item, itemName) === 'dateTimePicker'"
@@ -729,6 +767,8 @@ const listModelPath = computed(() =>
             :texts="item?.lx?.texts"
             :readOnly="isReadOnly(item)"
             v-model="model[name][itemName]"
+            :required="item?.lx?.required"
+            :labelId="item?.lx?.labelId"
           />
           <LxValuePicker
             v-else-if="componentSelect(item, itemName) === 'valuePicker'"
@@ -756,6 +796,11 @@ const listModelPath = computed(() =>
             :helperTextKind="item?.lx?.helperTextKind"
             :readOnly="isReadOnly(item)"
             v-model="model[name][itemName]"
+            :required="item?.lx?.required"
+            :labelId="item?.lx?.labelId"
+            :groupId="item?.lx?.groupId"
+            :standalone="item?.lx?.standalone"
+            :searchString="item?.lx?.searchString"
           >
             <template #customItem="customItem" v-if="item?.lx?.hasCustomItems === 'default'">
               <LxStack
@@ -885,7 +930,11 @@ const listModelPath = computed(() =>
             :label="item?.title ? item?.title : itemName"
             :rowSpan="item?.lx?.rowSpan"
             :columnSpan="item?.lx?.columnSpan"
-            :actionDefinitions="item?.lx?.actionDefinitions"
+            :hideLabel="item?.lx?.hideLabel"
+            :orientation="item?.lx?.orientation"
+            :inputId="item?.lx?.inputId"
+            :actionDefinitions="item?.lx?.rowActionDefinitions ?? item?.lx?.actionDefinitions"
+            :actionGroupDefinitions="item?.lx?.rowActionGroupDefinitions"
             @actionClick="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
           >
             <LxTextInput
@@ -907,6 +956,9 @@ const listModelPath = computed(() =>
               :helperText="item?.lx?.helperText"
               :helperTextKind="item?.lx?.helperTextKind"
               v-model="model[name][itemName]"
+              :required="item?.lx?.required"
+              :labelId="item?.lx?.labelId"
+              :texts="item?.lx?.texts"
             />
             <LxTextArea
               v-if="componentSelect(item, itemName) === 'textArea'"
@@ -921,6 +973,8 @@ const listModelPath = computed(() =>
               :texts="item?.lx?.texts"
               :readOnly="isReadOnly(item)"
               v-model="model[name][itemName]"
+              :required="item?.lx?.required"
+              :labelId="item?.lx?.labelId"
             />
             <LxTextInput
               v-else-if="componentSelect(item, itemName) === 'textInputInteger'"
@@ -938,6 +992,12 @@ const listModelPath = computed(() =>
               :helperText="item?.lx?.helperText"
               :helperTextKind="item?.lx?.helperTextKind"
               v-model="model[name][itemName]"
+              :required="item?.lx?.required"
+              :labelId="item?.lx?.labelId"
+              :autocomplete="item?.lx?.autocomplete"
+              :customMaskValue="item?.lx?.customMaskValue"
+              :options="item?.lx?.options"
+              :texts="item?.lx?.texts"
             />
             <LxToggle
               v-else-if="componentSelect(item, itemName) === 'toggle'"
@@ -948,6 +1008,11 @@ const listModelPath = computed(() =>
               :helperTextKind="item?.lx?.helperTextKind"
               :readOnly="isReadOnly(item)"
               v-model="model[name][itemName]"
+              :label="item?.lx?.label"
+              :role="item?.lx?.role"
+              :required="item?.lx?.required"
+              :labelId="item?.lx?.labelId"
+              :texts="item?.lx?.texts"
             />
             <LxDateTimePicker
               v-else-if="componentSelect(item, itemName) === 'dateTimePicker'"
@@ -970,6 +1035,8 @@ const listModelPath = computed(() =>
               :texts="item?.lx?.texts"
               :readOnly="isReadOnly(item)"
               v-model="model[name][itemName]"
+              :required="item?.lx?.required"
+              :labelId="item?.lx?.labelId"
             />
             <LxValuePicker
               v-else-if="componentSelect(item, itemName) === 'valuePicker'"
@@ -997,6 +1064,11 @@ const listModelPath = computed(() =>
               :helperText="item?.lx?.helperText"
               :helperTextKind="item?.lx?.helperTextKind"
               v-model="model[name][itemName]"
+              :required="item?.lx?.required"
+              :labelId="item?.lx?.labelId"
+              :groupId="item?.lx?.groupId"
+              :standalone="item?.lx?.standalone"
+              :searchString="item?.lx?.searchString"
             >
               <template #customItem="customItem" v-if="item?.lx?.hasCustomItems === 'default'">
                 <LxStack
@@ -1132,12 +1204,24 @@ const listModelPath = computed(() =>
     :hasSelecting="displaySchema?.properties[name]?.lx?.hasSelecting"
     :selectionKind="displaySchema?.properties[name]?.lx?.selectionKind"
     :selectionActionDefinitions="displaySchema?.properties[name]?.lx?.selectionActionDefinitions"
-    :itemStates="displaySchema?.properties[name]?.lx?.itemStates"
+    :itemsStates="displaySchema?.properties[name]?.lx?.itemsStates"
     :mode="displaySchema?.properties[name]?.lx?.mode"
     :searchMode="displaySchema?.properties[name]?.lx?.searchMode"
     :hasSkipLink="displaySchema?.properties[name]?.lx?.hasSkipLink"
     :hasVirtualization="displaySchema?.properties[name]?.lx?.hasVirtualization"
     :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
+    :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.actionGroupDefinitions"
+    :toolbarActionGroupDefinitions="
+      displaySchema?.properties[name]?.lx?.toolbarActionGroupDefinitions
+    "
+    :selectionActionGroupDefinitions="
+      displaySchema?.properties[name]?.lx?.selectionActionGroupDefinitions
+    "
+    :emptyStateActionGroupDefinitions="
+      displaySchema?.properties[name]?.lx?.emptyStateActionGroupDefinitions
+    "
+    :searchItems="displaySchema?.properties[name]?.lx?.searchItems"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
     :texts="displaySchema?.properties[name]?.lx?.texts"
     :builderOptions="builderOptions"
     @actionClick="
@@ -1150,7 +1234,7 @@ const listModelPath = computed(() =>
     @selectionActionClick="(a, b) => componentEmit('selectionActionClick', name, a, b)"
     @loadMore="() => componentEmit('loadMore', name)"
     @update:searchString="(a) => componentEmit('update:searchString', name, a)"
-    @update:itemStates="(a) => componentEmit('update:itemStates', name, a)"
+    @update:itemsStates="(a) => componentEmit('update:itemsStates', name, a)"
     @search="(a) => componentEmit('search', name, a)"
   >
     <template
@@ -1341,7 +1425,10 @@ const listModelPath = computed(() =>
       :loading="displaySchema?.properties[name]?.lx?.loading"
       :busy="displaySchema?.properties[name]?.lx?.busy"
       :hideFilteredItems="displaySchema?.properties[name]?.lx?.hideFilteredItems"
-      :includeUnspecifiedGroup="displaySchema?.properties[name]?.lx?.includeUnspecifiedGroup"
+      :includeUnspecifiedGroups="
+        displaySchema?.properties[name]?.lx?.includeUnspecifiedGroups ??
+        displaySchema?.properties[name]?.lx?.includeUnspecifiedGroup
+      "
       :toolbarActionDefinitions="displaySchema?.properties[name]?.lx?.toolbarActionDefinitions"
       :actionsLayout="displaySchema?.properties[name]?.lx?.actionsLayout"
       :emptyStateActionDefinitions="
@@ -1351,12 +1438,24 @@ const listModelPath = computed(() =>
       :hasSelecting="displaySchema?.properties[name]?.lx?.hasSelecting"
       :selectionKind="displaySchema?.properties[name]?.lx?.selectionKind"
       :selectionActionDefinitions="displaySchema?.properties[name]?.lx?.selectionActionDefinitions"
-      :itemStates="displaySchema?.properties[name]?.lx?.itemStates"
+      :itemsStates="displaySchema?.properties[name]?.lx?.itemsStates"
       :mode="displaySchema?.properties[name]?.lx?.mode"
       :searchMode="displaySchema?.properties[name]?.lx?.searchMode"
       :hasSkipLink="displaySchema?.properties[name]?.lx?.hasSkipLink"
       :hasVirtualization="displaySchema?.properties[name]?.lx?.hasVirtualization"
       :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
+      :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.actionGroupDefinitions"
+      :toolbarActionGroupDefinitions="
+        displaySchema?.properties[name]?.lx?.toolbarActionGroupDefinitions
+      "
+      :selectionActionGroupDefinitions="
+        displaySchema?.properties[name]?.lx?.selectionActionGroupDefinitions
+      "
+      :emptyStateActionGroupDefinitions="
+        displaySchema?.properties[name]?.lx?.emptyStateActionGroupDefinitions
+      "
+      :searchItems="displaySchema?.properties[name]?.lx?.searchItems"
+      :labelId="displaySchema?.properties[name]?.lx?.labelId"
       :texts="displaySchema?.properties[name]?.lx?.texts"
       @actionClick="
         (val, item) =>
@@ -1368,7 +1467,7 @@ const listModelPath = computed(() =>
       @selectionActionClick="(a, b) => componentEmit('selectionActionClick', name, a, b)"
       @loadMore="() => componentEmit('loadMore', name)"
       @update:searchString="(a) => componentEmit('update:searchString', name, a)"
-      @update:itemStates="(a) => componentEmit('update:itemStates', name, a)"
+      @update:itemsStates="(a) => componentEmit('update:itemsStates', name, a)"
       @search="(a) => componentEmit('search', name, a)"
     >
       <template #toolbar>
@@ -1483,7 +1582,13 @@ const listModelPath = computed(() =>
             :label="itemValue?.title ? itemValue?.title : itemName"
             :rowSpan="itemValue?.lx?.rowSpan"
             :columnSpan="itemValue?.lx?.columnSpan"
-            :actionDefinitions="itemValue?.lx?.actionDefinitions"
+            :hideLabel="itemValue?.lx?.hideLabel"
+            :orientation="itemValue?.lx?.orientation"
+            :inputId="itemValue?.lx?.inputId"
+            :actionDefinitions="
+              itemValue?.lx?.rowActionDefinitions ?? itemValue?.lx?.actionDefinitions
+            "
+            :actionGroupDefinitions="itemValue?.lx?.rowActionGroupDefinitions"
             @actionClick="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
           >
             <LxTextInput
@@ -1506,6 +1611,8 @@ const listModelPath = computed(() =>
               :helperTextKind="itemValue?.lx?.helperTextKind"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxTextArea
               v-if="componentSelect(itemValue, itemName) === 'textArea'"
@@ -1520,6 +1627,8 @@ const listModelPath = computed(() =>
               :helperTextKind="itemValue?.lx?.helperTextKind"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxTextInput
               v-else-if="componentSelect(itemValue, itemName) === 'textInputInteger'"
@@ -1538,6 +1647,11 @@ const listModelPath = computed(() =>
               :helperTextKind="itemValue?.lx?.helperTextKind"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
+              :autocomplete="itemValue?.lx?.autocomplete"
+              :customMaskValue="itemValue?.lx?.customMaskValue"
+              :options="itemValue?.lx?.options"
             />
             <LxToggle
               v-else-if="componentSelect(itemValue, itemName) === 'toggle'"
@@ -1549,6 +1663,10 @@ const listModelPath = computed(() =>
               :readOnly="isReadOnly(itemValue)"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :label="itemValue?.lx?.label"
+              :role="itemValue?.lx?.role"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxDateTimePicker
               v-else-if="componentSelect(itemValue, itemName) === 'dateTimePicker'"
@@ -1571,6 +1689,8 @@ const listModelPath = computed(() =>
               :texts="itemValue?.lx?.texts"
               :readOnly="isReadOnly(itemValue)"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxValuePicker
               v-else-if="componentSelect(itemValue, itemName) === 'valuePicker'"
@@ -1596,6 +1716,13 @@ const listModelPath = computed(() =>
               :read-only-render-type="itemValue?.lx?.readOnlyRenderType"
               :stickyToolbar="itemValue?.lx?.stickyToolbar"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
+              :groupId="itemValue?.lx?.groupId"
+              :standalone="itemValue?.lx?.standalone"
+              :searchString="itemValue?.lx?.searchString"
+              :helperText="itemValue?.lx?.helperText"
+              :helperTextKind="itemValue?.lx?.helperTextKind"
             >
               <template #customItem="customItem" v-if="itemValue?.lx?.hasCustomItems === 'default'">
                 <LxStack
@@ -1701,9 +1828,17 @@ const listModelPath = computed(() =>
                     :label="appendableItem?.title ? appendableItem?.title : appendableItemName"
                     :rowSpan="appendableItem?.lx?.rowSpan"
                     :columnSpan="appendableItem?.lx?.columnSpan"
+                    :hideLabel="appendableItem?.lx?.hideLabel"
+                    :orientation="appendableItem?.lx?.orientation"
                     :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
-                    :inputId="`${name}-${appendableItemName}-${index}`"
-                    :action-definitions="appendableItem?.lx?.actionDefinitions"
+                    :inputId="
+                      appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`
+                    "
+                    :action-definitions="
+                      appendableItem?.lx?.rowActionDefinitions ??
+                      appendableItem?.lx?.actionDefinitions
+                    "
+                    :actionGroupDefinitions="appendableItem?.lx?.rowActionGroupDefinitions"
                     @action-click="
                       (a, b, c) => rowActionClicked(b, c, `${name}.${appendableItemName}`, index)
                     "
@@ -1731,6 +1866,8 @@ const listModelPath = computed(() =>
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     />
                     <LxTextArea
                       v-else-if="componentSelect(appendableItem, appendableItemName) === 'textArea'"
@@ -1746,6 +1883,8 @@ const listModelPath = computed(() =>
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     />
                     <LxDateTimePicker
                       v-else-if="
@@ -1773,6 +1912,8 @@ const listModelPath = computed(() =>
                       :texts="appendableItem?.lx?.texts"
                       :readOnly="isReadOnly(appendableItem)"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     />
                     <LxTextInput
                       v-else-if="
@@ -1793,6 +1934,12 @@ const listModelPath = computed(() =>
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
+                      :autocomplete="appendableItem?.lx?.autocomplete"
+                      :customMaskValue="appendableItem?.lx?.customMaskValue"
+                      :options="appendableItem?.lx?.options"
+                      :signed="appendableItem?.lx?.signed"
                     />
                     <LxToggle
                       v-else-if="componentSelect(appendableItem, appendableItemName) === 'toggle'"
@@ -1805,6 +1952,10 @@ const listModelPath = computed(() =>
                       :readOnly="isReadOnly(appendableItem)"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :label="appendableItem?.lx?.label"
+                      :role="appendableItem?.lx?.role"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     >
                       <span v-if="appendableItem?.lx?.label">{{ appendableItem?.lx?.label }}</span>
                     </LxToggle>
@@ -1837,6 +1988,11 @@ const listModelPath = computed(() =>
                       :helperText="appendableItem?.lx?.helperText"
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
+                      :groupId="appendableItem?.lx?.groupId"
+                      :standalone="appendableItem?.lx?.standalone"
+                      :searchString="appendableItem?.lx?.searchString"
                     >
                       <template
                         #customItem="customItem"
@@ -1956,7 +2112,11 @@ const listModelPath = computed(() =>
     :busy="displaySchema?.properties[name]?.lx?.busy"
     :skeletonRowCount="displaySchema?.properties[name]?.lx?.skeletonRowCount"
     :showHeader="displaySchema?.properties[name]?.lx?.showHeader"
-    :showToolbar="displaySchema?.properties[name]?.lx?.showToolbar || true"
+    :showToolbar="displaySchema?.properties[name]?.lx?.showToolbar ?? true"
+    :showItemsCountSelector="displaySchema?.properties[name]?.lx?.showItemsCountSelector"
+    :pageCurrent="displaySchema?.properties[name]?.lx?.pageCurrent"
+    :clickableRole="displaySchema?.properties[name]?.lx?.clickableRole"
+    :actionAdditionalParameter="displaySchema?.properties[name]?.lx?.actionAdditionalParameter"
     :showStatusbar="displaySchema?.properties[name]?.lx?.showStatusbar"
     :showAllColumns="displaySchema?.properties[name]?.lx?.showAllColumns"
     :hasSorting="displaySchema?.properties[name]?.lx?.hasSorting"
@@ -1985,6 +2145,17 @@ const listModelPath = computed(() =>
     :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
     :categoryAttribute="displaySchema?.properties[name]?.lx?.categoryAttribute"
     :selectableAttribute="displaySchema?.properties[name]?.lx?.selectableAttribute"
+    :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.actionGroupDefinitions"
+    :toolbarActionGroupDefinitions="
+      displaySchema?.properties[name]?.lx?.toolbarActionGroupDefinitions
+    "
+    :selectionActionGroupDefinitions="
+      displaySchema?.properties[name]?.lx?.selectionActionGroupDefinitions
+    "
+    :emptyStateActionGroupDefinitions="
+      displaySchema?.properties[name]?.lx?.emptyStateActionGroupDefinitions
+    "
+    :searchItems="displaySchema?.properties[name]?.lx?.searchItems"
     :texts="displaySchema?.properties[name]?.lx?.texts"
     :builderOptions="builderOptions"
     @actionClick="(val, item, _) => componentEmit('actionClick', name, val, item)"
@@ -2015,7 +2186,11 @@ const listModelPath = computed(() =>
       :busy="displaySchema?.properties[name]?.lx?.busy"
       :skeletonRowCount="displaySchema?.properties[name]?.lx?.skeletonRowCount"
       :showHeader="displaySchema?.properties[name]?.lx?.showHeader"
-      :showToolbar="displaySchema?.properties[name]?.lx?.showToolbar || true"
+      :showToolbar="displaySchema?.properties[name]?.lx?.showToolbar ?? true"
+      :showItemsCountSelector="displaySchema?.properties[name]?.lx?.showItemsCountSelector"
+      :pageCurrent="displaySchema?.properties[name]?.lx?.pageCurrent"
+      :clickableRole="displaySchema?.properties[name]?.lx?.clickableRole"
+      :actionAdditionalParameter="displaySchema?.properties[name]?.lx?.actionAdditionalParameter"
       :showStatusbar="displaySchema?.properties[name]?.lx?.showStatusbar"
       :showAllColumns="displaySchema?.properties[name]?.lx?.showAllColumns"
       :hasSorting="displaySchema?.properties[name]?.lx?.hasSorting"
@@ -2051,6 +2226,17 @@ const listModelPath = computed(() =>
       :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
       :categoryAttribute="displaySchema?.properties[name]?.lx?.categoryAttribute"
       :selectableAttribute="displaySchema?.properties[name]?.lx?.selectableAttribute"
+      :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.actionGroupDefinitions"
+      :toolbarActionGroupDefinitions="
+        displaySchema?.properties[name]?.lx?.toolbarActionGroupDefinitions
+      "
+      :selectionActionGroupDefinitions="
+        displaySchema?.properties[name]?.lx?.selectionActionGroupDefinitions
+      "
+      :emptyStateActionGroupDefinitions="
+        displaySchema?.properties[name]?.lx?.emptyStateActionGroupDefinitions
+      "
+      :searchItems="displaySchema?.properties[name]?.lx?.searchItems"
       :texts="displaySchema?.properties[name]?.lx?.texts"
       @actionClick="
         (val, item, additional) =>
@@ -2106,7 +2292,13 @@ const listModelPath = computed(() =>
             :label="itemValue?.title ? itemValue?.title : itemName"
             :rowSpan="itemValue?.lx?.rowSpan"
             :columnSpan="itemValue?.lx?.columnSpan"
-            :action-definitions="itemValue?.lx?.actionDefinitions"
+            :hideLabel="itemValue?.lx?.hideLabel"
+            :orientation="itemValue?.lx?.orientation"
+            :inputId="itemValue?.lx?.inputId"
+            :action-definitions="
+              itemValue?.lx?.rowActionDefinitions ?? itemValue?.lx?.actionDefinitions
+            "
+            :actionGroupDefinitions="itemValue?.lx?.rowActionGroupDefinitions"
             @action-click="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
           >
             <LxTextInput
@@ -2129,6 +2321,8 @@ const listModelPath = computed(() =>
               :helperTextKind="itemValue?.lx?.helperTextKind"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxTextArea
               v-if="componentSelect(itemValue, itemName) === 'textArea'"
@@ -2143,6 +2337,8 @@ const listModelPath = computed(() =>
               :helperTextKind="itemValue?.lx?.helperTextKind"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxTextInput
               v-else-if="componentSelect(itemValue, itemName) === 'textInputInteger'"
@@ -2161,6 +2357,11 @@ const listModelPath = computed(() =>
               :helperTextKind="itemValue?.lx?.helperTextKind"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
+              :autocomplete="itemValue?.lx?.autocomplete"
+              :customMaskValue="itemValue?.lx?.customMaskValue"
+              :options="itemValue?.lx?.options"
             />
             <LxToggle
               v-else-if="componentSelect(itemValue, itemName) === 'toggle'"
@@ -2172,6 +2373,10 @@ const listModelPath = computed(() =>
               :readOnly="isReadOnly(itemValue)"
               :texts="itemValue?.lx?.texts"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :label="itemValue?.lx?.label"
+              :role="itemValue?.lx?.role"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxDateTimePicker
               v-else-if="componentSelect(itemValue, itemName) === 'dateTimePicker'"
@@ -2194,6 +2399,8 @@ const listModelPath = computed(() =>
               :texts="itemValue?.lx?.texts"
               :readOnly="isReadOnly(itemValue)"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
             />
             <LxValuePicker
               v-else-if="componentSelect(itemValue, itemName) === 'valuePicker'"
@@ -2221,6 +2428,11 @@ const listModelPath = computed(() =>
               :helperText="itemValue?.lx?.helperText"
               :helperTextKind="itemValue?.lx?.helperTextKind"
               v-model="arrayModelValue[`${id}-${name}`][itemName]"
+              :required="itemValue?.lx?.required"
+              :labelId="itemValue?.lx?.labelId"
+              :groupId="itemValue?.lx?.groupId"
+              :standalone="itemValue?.lx?.standalone"
+              :searchString="itemValue?.lx?.searchString"
             >
               <template #customItem="customItem" v-if="itemValue?.lx?.hasCustomItems === 'default'">
                 <LxStack
@@ -2326,9 +2538,17 @@ const listModelPath = computed(() =>
                     :label="appendableItem?.title ? appendableItem?.title : appendableItemName"
                     :rowSpan="appendableItem?.lx?.rowSpan"
                     :columnSpan="appendableItem?.lx?.columnSpan"
+                    :hideLabel="appendableItem?.lx?.hideLabel"
+                    :orientation="appendableItem?.lx?.orientation"
                     :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
-                    :inputId="`${name}-${appendableItemName}-${index}`"
-                    :action-definitions="appendableItem?.lx?.actionDefinitions"
+                    :inputId="
+                      appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`
+                    "
+                    :action-definitions="
+                      appendableItem?.lx?.rowActionDefinitions ??
+                      appendableItem?.lx?.actionDefinitions
+                    "
+                    :actionGroupDefinitions="appendableItem?.lx?.rowActionGroupDefinitions"
                     @action-click="
                       (a, b, c) => rowActionClicked(b, c, `${name}.${appendableItemName}`, index)
                     "
@@ -2356,6 +2576,8 @@ const listModelPath = computed(() =>
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     />
                     <LxTextArea
                       v-else-if="componentSelect(appendableItem, appendableItemName) === 'textArea'"
@@ -2371,6 +2593,8 @@ const listModelPath = computed(() =>
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     />
                     <LxDateTimePicker
                       v-else-if="
@@ -2396,6 +2620,8 @@ const listModelPath = computed(() =>
                       :texts="appendableItem?.lx?.texts"
                       :readOnly="isReadOnly(appendableItem)"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     />
                     <LxTextInput
                       v-else-if="
@@ -2416,6 +2642,12 @@ const listModelPath = computed(() =>
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
+                      :autocomplete="appendableItem?.lx?.autocomplete"
+                      :customMaskValue="appendableItem?.lx?.customMaskValue"
+                      :options="appendableItem?.lx?.options"
+                      :signed="appendableItem?.lx?.signed"
                     />
                     <LxToggle
                       v-else-if="componentSelect(appendableItem, appendableItemName) === 'toggle'"
@@ -2428,6 +2660,10 @@ const listModelPath = computed(() =>
                       :readOnly="isReadOnly(appendableItem)"
                       :texts="appendableItem?.lx?.texts"
                       v-model="item[appendableItemName]"
+                      :label="appendableItem?.lx?.label"
+                      :role="appendableItem?.lx?.role"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
                     >
                       <span v-if="appendableItem?.lx?.label">
                         {{ appendableItem?.lx?.label }}
@@ -2462,6 +2698,11 @@ const listModelPath = computed(() =>
                       :helperText="appendableItem?.lx?.helperText"
                       :helperTextKind="appendableItem?.lx?.helperTextKind"
                       v-model="item[appendableItemName]"
+                      :required="appendableItem?.lx?.required"
+                      :labelId="appendableItem?.lx?.labelId"
+                      :groupId="appendableItem?.lx?.groupId"
+                      :standalone="appendableItem?.lx?.standalone"
+                      :searchString="appendableItem?.lx?.searchString"
                     >
                       <template
                         #customItem="customItem"
@@ -2608,9 +2849,14 @@ const listModelPath = computed(() =>
           :label="appendableItem?.title ? appendableItem?.title : appendableItemName"
           :rowSpan="appendableItem?.lx?.rowSpan"
           :columnSpan="appendableItem?.lx?.columnSpan"
+          :hideLabel="appendableItem?.lx?.hideLabel"
+          :orientation="appendableItem?.lx?.orientation"
           :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
-          :inputId="`${name}-${appendableItemName}-${index}`"
-          :action-definitions="appendableItem?.lx?.actionDefinitions"
+          :inputId="appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`"
+          :action-definitions="
+            appendableItem?.lx?.rowActionDefinitions ?? appendableItem?.lx?.actionDefinitions
+          "
+          :actionGroupDefinitions="appendableItem?.lx?.rowActionGroupDefinitions"
           @action-click="
             (a, b, c) => rowActionClicked(b, c, `${name}.${appendableItemName}`, index)
           "
@@ -2636,6 +2882,8 @@ const listModelPath = computed(() =>
             :helperTextKind="appendableItem?.lx?.helperTextKind"
             :texts="appendableItem?.lx?.texts"
             v-model="item[appendableItemName]"
+            :required="appendableItem?.lx?.required"
+            :labelId="appendableItem?.lx?.labelId"
           />
           <LxTextArea
             v-else-if="componentSelect(appendableItem, appendableItemName) === 'textArea'"
@@ -2651,6 +2899,8 @@ const listModelPath = computed(() =>
             :helperTextKind="appendableItem?.lx?.helperTextKind"
             :texts="appendableItem?.lx?.texts"
             v-model="item[appendableItemName]"
+            :required="appendableItem?.lx?.required"
+            :labelId="appendableItem?.lx?.labelId"
           />
           <LxDateTimePicker
             v-else-if="componentSelect(appendableItem, appendableItemName) === 'dateTimePicker'"
@@ -2674,6 +2924,8 @@ const listModelPath = computed(() =>
             :texts="appendableItem?.lx?.texts"
             :readOnly="isReadOnly(appendableItem)"
             v-model="item[appendableItemName]"
+            :required="appendableItem?.lx?.required"
+            :labelId="appendableItem?.lx?.labelId"
           />
           <LxTextInput
             v-else-if="componentSelect(appendableItem, appendableItemName) === 'textInputInteger'"
@@ -2692,6 +2944,12 @@ const listModelPath = computed(() =>
             :helperTextKind="appendableItem?.lx?.helperTextKind"
             :texts="appendableItem?.lx?.texts"
             v-model="item[appendableItemName]"
+            :required="appendableItem?.lx?.required"
+            :labelId="appendableItem?.lx?.labelId"
+            :autocomplete="appendableItem?.lx?.autocomplete"
+            :customMaskValue="appendableItem?.lx?.customMaskValue"
+            :options="appendableItem?.lx?.options"
+            :signed="appendableItem?.lx?.signed"
           />
           <LxToggle
             v-else-if="componentSelect(appendableItem, appendableItemName) === 'toggle'"
@@ -2704,6 +2962,10 @@ const listModelPath = computed(() =>
             :readOnly="isReadOnly(appendableItem)"
             :texts="appendableItem?.lx?.texts"
             v-model="item[appendableItemName]"
+            :label="appendableItem?.lx?.label"
+            :role="appendableItem?.lx?.role"
+            :required="appendableItem?.lx?.required"
+            :labelId="appendableItem?.lx?.labelId"
           >
             <span v-if="appendableItem?.lx?.label">{{ appendableItem?.lx?.label }}</span>
           </LxToggle>
@@ -2734,6 +2996,11 @@ const listModelPath = computed(() =>
             :helperText="appendableItem?.lx?.helperText"
             :helperTextKind="appendableItem?.lx?.helperTextKind"
             v-model="item[appendableItemName]"
+            :required="appendableItem?.lx?.required"
+            :labelId="appendableItem?.lx?.labelId"
+            :groupId="appendableItem?.lx?.groupId"
+            :standalone="appendableItem?.lx?.standalone"
+            :searchString="appendableItem?.lx?.searchString"
           >
             <template
               #customItem="customItem"
@@ -2872,6 +3139,8 @@ const listModelPath = computed(() =>
           :helperTextKind="row?.items?.lx?.helperTextKind"
           :texts="row?.items?.lx?.texts"
           v-model="model[name][index]"
+          :required="row?.items?.lx?.required"
+          :labelId="row?.items?.lx?.labelId"
         />
         <LxTextInput
           v-else-if="componentSelect(row?.items, name) === 'textInputInteger'"
@@ -2890,6 +3159,11 @@ const listModelPath = computed(() =>
           :helperTextKind="row?.items?.lx?.helperTextKind"
           :texts="row?.items?.lx?.texts"
           v-model="model[name][index]"
+          :required="row?.items?.lx?.required"
+          :labelId="row?.items?.lx?.labelId"
+          :autocomplete="row?.items?.lx?.autocomplete"
+          :customMaskValue="row?.items?.lx?.customMaskValue"
+          :options="row?.items?.lx?.options"
         />
         <LxToggle
           v-else-if="componentSelect(row?.items, name) === 'toggle'"
@@ -2901,6 +3175,10 @@ const listModelPath = computed(() =>
           :readOnly="isReadOnly(row?.items)"
           :texts="row?.items?.lx?.texts"
           v-model="model[name][index]"
+          :label="row?.items?.lx?.label"
+          :role="row?.items?.lx?.role"
+          :required="row?.items?.lx?.required"
+          :labelId="row?.items?.lx?.labelId"
         >
           <template #on>
             <span v-if="row?.items?.lx?.labelOn">{{ row?.items?.lx?.labelOn }}</span>
@@ -2941,6 +3219,8 @@ const listModelPath = computed(() =>
           :texts="row?.items?.lx?.texts"
           :readOnly="isReadOnly(row?.items)"
           v-model="model[name][index]"
+          :required="row?.items?.lx?.required"
+          :labelId="row?.items?.lx?.labelId"
         />
       </LxRow>
     </template>
@@ -2959,15 +3239,17 @@ const listModelPath = computed(() =>
     :queryDebounce="displaySchema?.properties[name]?.lx?.queryDebounce"
     :placeholder="examplesValue(displaySchema?.properties[name])"
     :tooltip="displaySchema?.properties[name]?.lx?.tooltip"
+    :tooltipAttribute="displaySchema?.properties[name]?.lx?.tooltipAttribute"
     :readOnly="isReadOnly(displaySchema?.properties[name])"
     :disabled="displaySchema?.properties[name]?.lx?.disabled"
     :invalid="isInvalid"
-    :invalidation-message="invalidMessage"
+    :invalidationMessage="invalidMessage"
     :loading="displaySchema?.properties[name]?.lx?.loading"
     :hasDetails="displaySchema?.properties[name]?.lx?.hasDetails"
     :selectionKind="displaySchema?.properties[name]?.type === 'array' ? 'multiple' : 'single'"
     :detailMode="displaySchema?.properties[name]?.lx?.detailMode"
     :preloadedItems="displaySchema?.properties[name]?.lx?.preloadedItems"
+    :required="displaySchema?.properties[name]?.lx?.required"
     :labelId="displaySchema?.properties[name]?.lx?.labelId"
     :hasSelectAll="displaySchema?.properties[name]?.lx?.hasSelectAll"
     :texts="displaySchema?.properties[name]?.lx?.texts"
@@ -2975,6 +3257,7 @@ const listModelPath = computed(() =>
     :enableAdditionalText="displaySchema?.properties[name]?.lx?.enableAdditionalText"
     :helperText="displaySchema?.properties[name]?.lx?.helperText"
     :helperTextKind="displaySchema?.properties[name]?.lx?.helperTextKind"
+    :searchString="displaySchema?.properties[name]?.lx?.searchString"
     v-model="model[name]"
     :builderOptions="builderOptions"
     @openDetails="(a) => componentEmit('openDetails', name, a)"
@@ -3099,6 +3382,7 @@ const listModelPath = computed(() =>
     :preferencesId="displaySchema?.properties[name]?.lx?.preferencesId"
     :labelId="displaySchema?.properties[name]?.lx?.labelId"
     :actionDefinitions="displaySchema?.properties[name]?.lx?.actionDefinitions"
+    :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.actionGroupDefinitions"
     :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
     :helperText="displaySchema?.properties[name]?.lx?.helperText"
     :helperTextKind="displaySchema?.properties[name]?.lx?.helperTextKind"
@@ -3220,7 +3504,8 @@ const listModelPath = computed(() =>
     :helperTextKind="displaySchema?.properties[name]?.lx?.helperTextKind"
     :timeAdjust="displaySchema?.properties[name]?.lx?.timeAdjust"
     :locale="displaySchema?.properties[name]?.lx?.locale"
-    :rangeMonths="displaySchema?.properties[name]?.lx?.rangeMonths"
+    :rangeMonth="displaySchema?.properties[name]?.lx?.rangeMonth"
+    :required="displaySchema?.properties[name]?.lx?.required"
     :clearIfNotExact="displaySchema?.properties[name]?.lx?.clearIfNotExact"
     :labelId="displaySchema?.properties[name]?.lx?.labelId"
     :texts="displaySchema?.properties[name]?.lx?.texts"
@@ -3500,6 +3785,7 @@ const listModelPath = computed(() =>
     :labelId="displaySchema?.properties[name]?.lx?.labelId"
     :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
     :actionDefinitions="displaySchema?.properties[name]?.lx?.actionDefinitions"
+    :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.actionGroupDefinitions"
     :helperText="displaySchema?.properties[name]?.lx?.helperText"
     :helperTextKind="displaySchema?.properties[name]?.lx?.helperTextKind"
     :texts="displaySchema?.properties[name]?.lx?.texts"
@@ -3568,6 +3854,10 @@ const listModelPath = computed(() =>
     "
     :actionDefinitions="
       model?.[name]?.actionDefinitions || displaySchema?.properties[name]?.lx?.actionDefinitions
+    "
+    :actionGroupDefinitions="
+      model?.[name]?.actionGroupDefinitions ||
+      displaySchema?.properties[name]?.lx?.actionGroupDefinitions
     "
     :helperText="model?.[name]?.helperText || displaySchema?.properties[name]?.lx?.helperText"
     :helperTextKind="
@@ -3660,6 +3950,7 @@ const listModelPath = computed(() =>
     :helperText="displaySchema?.properties[name]?.lx?.helperText"
     :helperTextKind="displaySchema?.properties[name]?.lx?.helperTextKind"
     :actionDefinitions="displaySchema?.properties[name]?.lx?.actionDefinitions"
+    :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.actionGroupDefinitions"
     :texts="displaySchema?.properties[name]?.lx?.texts"
     v-model="model[name]"
     :builderOptions="builderOptions"

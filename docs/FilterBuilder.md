@@ -24,6 +24,7 @@ LxFilterBuilder props:
 - `usesFilters` - Indicates whether the filter values differ from default values. If not defined get applied automatically based on inputs defined in schema and expanded state of the filters
 - `filterButtonKind` - The kind of the filter buttons
 - `columnCount` - The number of columns for form inside of the filter component
+- `enableFilterEditing` - Shows actions for saving and editing filters
 - `expanded` - Indicates whether the filter component is expanded
 - `disabled` - Indicates whether the filter component is disabled
 - `fastFilters` - The list of fast filters
@@ -46,6 +47,8 @@ LxFilterBuilder emits:
 - `filter` - Emitted when the user applies filters (for example by pressing the search/apply action)
 - `resetFilters` - Emitted when the user resets/clears filters from the filter bar
 - `fastFilterClick` - Emitted when a fast filter item is clicked
+- `saveFilter` - Emitted when the save filter action is clicked
+- `editFilter` - Emitted when the edit filter action is clicked
 - `update:expanded` - Emitted when expanded state changes in controlled mode (`v-model:expanded`)
 - `rowActionClick` - Re-emitted from `LxFormBuilder` when an action is triggered in row-based fields
 - `emit` - Generic pass-through event re-emitted from `LxFormBuilder` for custom schema-driven emits

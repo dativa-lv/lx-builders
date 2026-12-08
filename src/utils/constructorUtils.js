@@ -710,6 +710,50 @@ export const stateDisplayShapes = ['circle', 'diamond', 'icon', 'custom'].map((s
   name: shape,
 }));
 
+// Placeholder colors that LxMarkdownTextArea dictionary items support
+export const markdownPlaceholderTypes = [
+  'draft',
+  'new',
+  'editing',
+  'edited',
+  'disabling',
+  'inactive',
+  'finishing',
+  'finished',
+  'red',
+  'green',
+  'blue',
+  'purple',
+  'orange',
+  'yellow',
+].map((type) => ({ id: type, name: type }));
+
+export const dateTimePickerSpecialDateColors = [
+  'draft',
+  'new',
+  'editing',
+  'edited',
+  'disabling',
+  'inactive',
+  'finishing',
+  'finished',
+  'deleting',
+  'red-full',
+  'red',
+  'green-full',
+  'green',
+  'orange-full',
+  'orange',
+  'purple-full',
+  'purple',
+  'blue-full',
+  'blue',
+  'yellow-full',
+  'yellow',
+  'black-full',
+  'black',
+].map((type) => ({ id: type, name: type }));
+
 export const COMPONENT_SCHEMA_BUILDERS = {
   LxTextInput: (res, p) => {
     res.type = 'string';
@@ -717,12 +761,17 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.mask = p.mask || 'default';
     res.lx.kind = p.kind || 'default';
     res.lx.scale = p.scale;
+    res.lx.autocomplete = p.autocomplete;
+    res.lx.customMaskValue = p.customMaskValue;
+    res.lx.options = p.options;
     res.lx.tooltip = p.tooltip;
     res.lx.disabled = p.disabled || false;
     res.lx.uppercase = p.uppercase || false;
     res.lx.convertToString = p.convertToString || false;
     res.lx.placeholder = p.placeholder;
     res.lx.signed = p.signed || false;
+    res.lx.required = p.required;
+    res.lx.labelId = p.labelId;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
     res.lx.texts = p.texts || {};
@@ -731,6 +780,10 @@ export const COMPONENT_SCHEMA_BUILDERS = {
   LxToggle: (res, p) => {
     res.type = 'boolean';
     res.lx.size = p.size || 'm';
+    res.lx.label = p.label;
+    res.lx.role = p.role;
+    res.lx.required = p.required;
+    res.lx.labelId = p.labelId;
     res.lx.disabled = p.disabled || false;
     res.lx.tooltip = p.tooltip;
     res.lx.texts = p.texts || {};
@@ -757,6 +810,11 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.disabled = p.disabled || false;
     res.readOnly = p.readOnly || false;
     res.lx.searchAttributes = p.searchAttributes;
+    res.lx.groupId = p.groupId;
+    res.lx.standalone = p.standalone;
+    res.lx.searchString = p.searchString;
+    res.lx.labelId = p.labelId;
+    res.lx.required = p.required;
     res.lx.hasSelectAll = p.hasSelectAll || false;
     res.lx.stickyToolbar = p.stickyToolbar || false;
     res.lx.readOnlyRenderType = p.readOnlyRenderType || 'row';
@@ -766,9 +824,14 @@ export const COMPONENT_SCHEMA_BUILDERS = {
   },
   LxRow: (res, p) => {
     res.title = p.label;
+
     res.lx.columnSpan = p.columnSpan || '1';
     res.lx.rowSpan = p.rowSpan || '1';
     res.lx.rowActionDefinitions = p.actionDefinitions;
+    res.lx.rowActionGroupDefinitions = p.actionGroupDefinitions;
+    res.lx.orientation = p.orientation;
+    res.lx.inputId = p.inputId;
+    res.lx.hideLabel = p.hideLabel;
   },
   LxTextArea: (res, p) => {
     res.type = 'string';
@@ -782,6 +845,8 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.texts = p.texts || {};
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
+    res.lx.labelId = p.labelId;
+    res.lx.required = p.required;
     res.readOnly = p.readOnly || false;
   },
   LxDateTimePicker: (res, p) => {
@@ -803,6 +868,8 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.cadenceOfSeconds = p.cadenceOfSeconds ? Number(p.cadenceOfSeconds) : 1;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
+    res.lx.labelId = p.labelId;
+    res.lx.required = p.required;
     res.lx.texts = p.texts || {};
     res.readOnly = p.readOnly || false;
   },
@@ -822,14 +889,19 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.loading = p.loading || false;
     res.lx.hasDetails = p.hasDetails || false;
     res.lx.selectionKind = p.selectionKind || 'single';
+    res.lx.detailMode = p.detailMode;
+    res.lx.tooltipAttribute = p.tooltipAttribute;
+    res.lx.tabindex = p.tabindex;
     res.lx.preloadedItems = p.preloadedItems;
     res.lx.labelId = p.labelId;
+    res.lx.required = p.required;
     res.lx.hasSelectAll = p.hasSelectAll || false;
     res.lx.enableAdditionalText = p.enableAdditionalText || false;
     res.lx.texts = p.texts || {};
     res.lx.searchAttributes = p.searchAttributes;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
+    res.lx.searchString = p.searchString;
     res.readOnly = p.readOnly || false;
   },
   LxCamera: (res, p) => {
@@ -840,6 +912,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.preferencesId = p.preferencesId || 'lx-camera-settings';
     res.lx.stickyToolbar = p.stickyToolbar || false;
     res.lx.actionDefinitions = p.actionDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
     res.lx.labelId = p.labelId;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
@@ -853,6 +926,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.value = p.value || 'none';
     res.lx.tabindex = p.tabindex || '0';
     res.lx.labelId = p.labelId;
+    res.lx.required = p.required;
   },
   LxContentSwitcher: (res, p) => {
     res.type = 'string';
@@ -877,9 +951,10 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.disabled = p.disabled || false;
     res.lx.timeAdjust = p.timeAdjust;
     res.lx.locale = p.locale;
-    res.lx.rangeMonths = p.rangeMonths || 'next';
+    res.lx.rangeMonth = p.rangeMonth || 'next';
     res.lx.clearIfNotExact = p.clearIfNotExact || false;
     res.lx.labelId = p.labelId;
+    res.lx.required = p.required;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
     res.lx.texts = p.texts || {};
@@ -908,6 +983,10 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.labelId = p.labelId;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
+    res.lx.itemsStates = p.itemsStates || {};
+    res.lx.allowedFileExtensions = p.allowedFileExtensions || [];
+    res.maxLength = p.maxlength;
+    res.lx.required = p.required;
     res.lx.texts = p.texts || {};
     res.readOnly = p.readOnly || false;
   },
@@ -921,6 +1000,9 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.labelId = p.labelId;
     res.lx.disabled = p.disabled || false;
     res.lx.kind = p.kind || 'slider';
+    res.lx.disableArrowKeys = p.disableArrowKeys || false;
+    res.lx.required = p.required;
+    res.lx.texts = p.texts || {};
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
     res.readOnly = p.readOnly || false;
@@ -935,6 +1017,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.showAlerts = p.showAlerts ?? true;
     res.lx.stickyToolbar = p.stickyToolbar ?? false;
     res.lx.actionDefinitions = p.actionDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
     res.lx.labelId = p.labelId;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
@@ -957,6 +1040,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.kind = p.kind || 'label';
     res.lx.variant = p.variant || 'default';
     res.lx.labelId = p.labelId;
+    res.lx.required = p.required;
     res.lx.texts = p.texts || {};
     res.readOnly = p.readOnly || false;
   },
@@ -973,6 +1057,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.labelId = p.labelId;
     res.lx.stickyToolbar = p.stickyToolbar ?? false;
     res.lx.actionDefinitions = p.actionDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
     res.lx.texts = p.texts;
@@ -996,8 +1081,10 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.labelId = p.labelId;
     res.lx.stickyToolbar = p.stickyToolbar ?? false;
     res.lx.actionDefinitions = p.actionDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
     res.lx.helperText = p.helperText;
     res.lx.helperTextKind = p.helperTextKind || 'label';
+    res.lx.required = p.required;
     res.lx.texts = p.texts || {};
     res.readOnly = p.readOnly ?? false;
   },
@@ -1013,7 +1100,12 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.customClass = p.customClass;
     res.lx.badge = p.badge;
     res.lx.actionDefinitions = p.actionDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
     res.lx.orientation = p.orientation;
+    res.lx.badgeIcon = p.badgeIcon;
+    res.lx.badgeTitle = p.badgeTitle;
+    res.lx.badgeType = p.badgeType;
+    res.lx.expanderRenderMode = p.expanderRenderMode;
     res.lx.texts = p.texts || {};
   },
   LxForm: (res, p) => {
@@ -1033,6 +1125,8 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.orientation = p.orientation || 'vertical';
     res.lx.hasSkipLink = p.hasSkipLink || false;
     res.lx.actionDefinitions = p.actionDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
+    res.lx.role = p.role;
     res.lx.texts = p.texts || {};
   },
   LxFilters: (res, p) => {
@@ -1051,7 +1145,12 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.fastIdAttribute = p.fastIdAttribute || 'id';
     res.lx.fastNameAttribute = p.fastNameAttribute || 'name';
     res.lx.badge = p.badge;
+    res.lx.badgeIcon = p.badgeIcon;
     res.lx.badgeType = p.badgeType || 'default';
+    res.lx.badgeTitle = p.badgeTitle;
+    res.lx.enableFilterEditing = p.enableFilterEditing;
+    res.lx.hasShortlistReset = p.hasShortlistReset;
+    res.lx.showShortListSlot = p.showShortListSlot;
     res.lx.texts = p.texts || {};
   },
   LxList: (res, p) => {
@@ -1064,6 +1163,10 @@ export const COMPONENT_SCHEMA_BUILDERS = {
       p.groupDefinitions && p.groupDefinitions?.length !== 0 ? p.groupDefinitions : null;
     res.lx.toolbarActionDefinitions = p.toolbarActionDefinitions;
     res.lx.selectionActionDefinitions = p.selectionActionDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
+    res.lx.toolbarActionGroupDefinitions = p.toolbarActionGroupDefinitions;
+    res.lx.selectionActionGroupDefinitions = p.selectionActionGroupDefinitions;
+    res.lx.emptyStateActionGroupDefinitions = p.emptyStateActionGroupDefinitions;
     res.lx.kind = p.kind || 'default';
     res.lx.listType = p.listType || '3';
     res.lx.hasSelecting = p.hasSelecting || false;
@@ -1083,9 +1186,15 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.loading = p.loading || false;
     res.lx.busy = p.busy || false;
 
-    res.lx.actionLayout = p.actionLayout || 'default';
+    res.lx.actionsLayout = p.actionsLayout || 'default';
     res.lx.emptyStateActionDefinitions = p.emptyStateActionDefinitions;
     res.lx.emptyStateIcon = p.emptyStateIcon;
+    res.lx.labelId = p.labelId;
+    res.lx.mode = p.mode;
+    res.lx.searchString = p.searchString;
+
+    res.lx.itemsStates = p.itemsStates;
+    res.lx.searchItems = p.searchItems;
 
     res.lx.idAttribute = p.idAttribute || 'id';
     res.lx.nameAttribute = p.nameAttribute || 'name';
@@ -1112,6 +1221,10 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.label = p.label;
     res.lx.description = p.description;
     res.lx.columnDefinitions = p.columnDefinitions;
+    res.lx.actionGroupDefinitions = p.actionGroupDefinitions;
+    res.lx.toolbarActionGroupDefinitions = p.toolbarActionGroupDefinitions;
+    res.lx.selectionActionGroupDefinitions = p.selectionActionGroupDefinitions;
+    res.lx.emptyStateActionDefinitions = p.emptyStateActionDefinitions;
     res.lx.idAttribute = p.idAttribute || 'id';
     res.lx.categoryAttribute = p.categoryAttribute || 'category';
     res.lx.selectableAttribute = p.selectableAttribute || 'selectable';
@@ -1139,10 +1252,17 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.selectionKind = p.selectionKind || 'multiple';
     res.lx.sortingSide = p.sortingSide || 'client';
     res.lx.emptyStateActionDefinitions = p.emptyStateActionDefinitions;
+    res.lx.emptyStateActionGroupDefinitions = p.emptyStateActionGroupDefinitions;
     res.lx.emptyStateIcon = p.emptyStateIcon;
     res.lx.hasSearch = p.hasSearch || false;
     res.lx.searchMode = p.searchMode || 'default';
     res.lx.searchString = p.searchString;
+    res.lx.searchItems = p.searchItems;
+    res.lx.pageCurrent = p.pageCurrent;
+    res.lx.showItemsCountSelector = p.showItemsCountSelector;
+    res.lx.actionAdditionalParameter = p.actionAdditionalParameter;
+    res.lx.clickableRole = p.clickableRole;
+    res.lx.iconSet = p.iconSet;
 
     res.lx.fullBleed = p.fullBleed;
     res.lx.badgeDefinitions = p.badgeDefinitions;
@@ -1168,6 +1288,9 @@ export const COMPONENT_SCHEMA_BUILDERS = {
 
     res.lx.title = p.title;
     res.lx.size = p.size;
+    res.lx.meaningful = p.meaningful;
+    res.lx.locale = p.locale;
+    res.lx.texts = p.texts;
   },
   LxStateDisplay: (res, p) => {
     res.type = 'string';
@@ -1175,6 +1298,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.displayType = 'stateDisplay';
 
     res.lx.dictionary = p.dictionary || [];
+    res.lx.texts = p.texts;
   },
   LxIcon: (res, p) => {
     res.type = 'string';
@@ -1188,18 +1312,37 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.meaningful = p.meaningful;
     res.lx.title = p.title;
     res.lx.desc = p.desc;
+    res.lx.texts = p.texts;
   },
   LxPersonDisplay: (res, p) => {
     res.type = 'string';
     res.lx = res.lx || {};
     res.lx.displayType = 'personDisplay';
 
+    res.lx.value = p.value;
+    res.lx.name = p.name;
     res.lx.kind = p.kind;
     res.lx.size = p.size;
     res.lx.variant = p.variant;
+    res.lx.description = p.description;
+    res.lx.role = p.role;
+    res.lx.institution = p.institution;
     res.lx.icon = p.icon;
     res.lx.iconSet = p.iconSet;
+    res.lx.idAttribute = p.idAttribute;
+    res.lx.nameAttribute = p.nameAttribute;
+    res.lx.firstNameAttribute = p.firstNameAttribute;
+    res.lx.lastNameAttribute = p.lastNameAttribute;
+    res.lx.descriptionAttribute = p.descriptionAttribute;
+    res.lx.roleAttribute = p.roleAttribute;
+    res.lx.institutionAttribute = p.institutionAttribute;
+    res.lx.iconAttribute = p.iconAttribute;
+    res.lx.iconSetAttribute = p.iconSetAttribute;
     res.lx.maxLength = p.maxLength;
+    res.lx.customAttributes = p.customAttributes;
+    res.lx.customRole = p.customRole;
+    res.lx.focusable = p.focusable;
+    res.lx.texts = p.texts;
   },
   LxBadge: (res, p) => {
     res.type = 'string';
@@ -1210,6 +1353,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.iconSet = p.iconSet;
     res.lx.tooltip = p.tooltip;
     res.lx.type = p.type;
+    res.lx.tooltipDisabled = p.tooltipDisabled;
   },
 };
 

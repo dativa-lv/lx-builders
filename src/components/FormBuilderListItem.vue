@@ -141,6 +141,8 @@ if (props.builderOptions?.useRegistry && isNotComponent(props.itemValue)) {
     :size="getProp('size')"
     :title="getProp('title')"
     :meaningful="getProp('meaningful')"
+    :locale="getProp('locale')"
+    :texts="getProp('texts')"
     :style="useStyles ? getElementStyles(itemValue) : null"
     :builderOptions="builderOptions"
   />
@@ -149,6 +151,7 @@ if (props.builderOptions?.useRegistry && isNotComponent(props.itemValue)) {
     v-else-if="itemValue?.lx?.displayType === 'stateDisplay'"
     :value="getProp('value')"
     :dictionary="getProp('dictionary')"
+    :texts="getProp('texts')"
     :style="useStyles ? getElementStyles(itemValue) : null"
     :builderOptions="builderOptions"
   />
@@ -204,6 +207,7 @@ if (props.builderOptions?.useRegistry && isNotComponent(props.itemValue)) {
     :iconSet="getProp('iconSet')"
     :tooltip="getProp('tooltip')"
     :type="getProp('type')"
+    :tooltipDisabled="getProp('tooltipDisabled')"
     :builderOptions="builderOptions"
   />
   <p
