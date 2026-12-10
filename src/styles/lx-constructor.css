@@ -184,8 +184,8 @@
 }
 
 .lx-panel .panel-main .lx-form-grid .lx-main.lx-compact-sections > .lx-form-section {
-  padding-left: calc(var(--gap-form) / 4);
-  padding-right: calc(var(--gap-form) / 4);
+  padding-left: var(--space-0500);
+  padding-right: var(--space-0500);
 }
 
 .no-component-wrapper {
@@ -196,7 +196,7 @@
   width: 100%;
 }
 
-.panel-main .lx-form-grid > .lx-main .lx-row {
+.panel-main .lx-form-grid-content > .lx-main .lx-row {
   max-width: calc(var(--aside-size) - 2rem);
 }
 
