@@ -40,7 +40,7 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 - `rowSpan` - LxRow `rowSpan` prop
 - `columnSpan` - LxRow `columnSpan` prop
 - `hideLabel` - Hides the LxRow label
-- `orientation` - LxRow orientation
+- `rowOrientation` - LxRow orientation
 - `inputId` - LxRow input association
 - `tooltip` - Component `tooltip` prop
 - `disabled` - Component `disabled` prop
@@ -1914,8 +1914,9 @@ schema:
   richTextDisplay: {
     type: 'string',
     lx: {
-      displayType: 'richTextDisplay'
+      displayType: 'richTextDisplay',
       loading: false,
+      escapeHtml: false
     }
   }
 }
@@ -1946,7 +1947,7 @@ modelValue:
 ```js
 {
   richTextDisplay: { 
-    value: 'https://github.com/dativa-lv/lx-ui', loading: false 
+    value: 'https://github.com/dativa-lv/lx-ui', loading: false, escapeHtml: false 
   }
 }
 ```

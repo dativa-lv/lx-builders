@@ -27,10 +27,8 @@ import {
   badgeTypeItems,
   iconSetItems,
   getOptionIcon,
-  stateDisplayTypes,
-  markdownPlaceholderTypes,
+  dictionaryTypes,
   stateDisplayShapes,
-  dateTimePickerSpecialDateColors,
 } from '@/utils/constructorUtils';
 
 const props = defineProps({
@@ -1281,7 +1279,7 @@ function editModalActionClicked(action) {
               <LxRow label="displayType">
                 <LxValuePicker
                   v-model="item.displayType"
-                  :items="dateTimePickerSpecialDateColors"
+                  :items="dictionaryTypes"
                   :nullable="true"
                   variant="dropdown"
                 />
@@ -1300,7 +1298,7 @@ function editModalActionClicked(action) {
                   v-model="item.displayType"
                   variant="dropdown"
                   :nullable="true"
-                  :items="stateDisplayTypes"
+                  :items="dictionaryTypes"
                 />
               </LxRow>
               <LxRow label="displayShape">
@@ -1335,7 +1333,7 @@ function editModalActionClicked(action) {
                   v-model="item.displayType"
                   variant="dropdown"
                   :nullable="true"
-                  :items="markdownPlaceholderTypes"
+                  :items="dictionaryTypes"
                 />
               </LxRow>
             </template>

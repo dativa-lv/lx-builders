@@ -663,7 +663,7 @@ const listModelPath = computed(() =>
           :rowSpan="item?.lx?.rowSpan"
           :columnSpan="item?.lx?.columnSpan"
           :hideLabel="item?.lx?.hideLabel"
-          :orientation="item?.lx?.orientation"
+          :orientation="item?.lx?.rowOrientation"
           :inputId="item?.lx?.inputId"
           :actionDefinitions="item?.lx?.rowActionDefinitions ?? item?.lx?.actionDefinitions"
           :actionGroupDefinitions="item?.lx?.rowActionGroupDefinitions"
@@ -931,7 +931,7 @@ const listModelPath = computed(() =>
             :rowSpan="item?.lx?.rowSpan"
             :columnSpan="item?.lx?.columnSpan"
             :hideLabel="item?.lx?.hideLabel"
-            :orientation="item?.lx?.orientation"
+            :orientation="item?.lx?.rowOrientation"
             :inputId="item?.lx?.inputId"
             :actionDefinitions="item?.lx?.rowActionDefinitions ?? item?.lx?.actionDefinitions"
             :actionGroupDefinitions="item?.lx?.rowActionGroupDefinitions"
@@ -1583,7 +1583,7 @@ const listModelPath = computed(() =>
             :rowSpan="itemValue?.lx?.rowSpan"
             :columnSpan="itemValue?.lx?.columnSpan"
             :hideLabel="itemValue?.lx?.hideLabel"
-            :orientation="itemValue?.lx?.orientation"
+            :orientation="itemValue?.lx?.rowOrientation"
             :inputId="itemValue?.lx?.inputId"
             :actionDefinitions="
               itemValue?.lx?.rowActionDefinitions ?? itemValue?.lx?.actionDefinitions
@@ -1829,7 +1829,7 @@ const listModelPath = computed(() =>
                     :rowSpan="appendableItem?.lx?.rowSpan"
                     :columnSpan="appendableItem?.lx?.columnSpan"
                     :hideLabel="appendableItem?.lx?.hideLabel"
-                    :orientation="appendableItem?.lx?.orientation"
+                    :orientation="appendableItem?.lx?.rowOrientation"
                     :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
                     :inputId="
                       appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`
@@ -2293,7 +2293,7 @@ const listModelPath = computed(() =>
             :rowSpan="itemValue?.lx?.rowSpan"
             :columnSpan="itemValue?.lx?.columnSpan"
             :hideLabel="itemValue?.lx?.hideLabel"
-            :orientation="itemValue?.lx?.orientation"
+            :orientation="itemValue?.lx?.rowOrientation"
             :inputId="itemValue?.lx?.inputId"
             :action-definitions="
               itemValue?.lx?.rowActionDefinitions ?? itemValue?.lx?.actionDefinitions
@@ -2539,7 +2539,7 @@ const listModelPath = computed(() =>
                     :rowSpan="appendableItem?.lx?.rowSpan"
                     :columnSpan="appendableItem?.lx?.columnSpan"
                     :hideLabel="appendableItem?.lx?.hideLabel"
-                    :orientation="appendableItem?.lx?.orientation"
+                    :orientation="appendableItem?.lx?.rowOrientation"
                     :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
                     :inputId="
                       appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`
@@ -2850,7 +2850,7 @@ const listModelPath = computed(() =>
           :rowSpan="appendableItem?.lx?.rowSpan"
           :columnSpan="appendableItem?.lx?.columnSpan"
           :hideLabel="appendableItem?.lx?.hideLabel"
-          :orientation="appendableItem?.lx?.orientation"
+          :orientation="appendableItem?.lx?.rowOrientation"
           :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
           :inputId="appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`"
           :action-definitions="
@@ -3889,6 +3889,11 @@ const listModelPath = computed(() =>
       displaySchema?.properties[name]?.type === 'object'
         ? model?.[name]?.loading
         : displaySchema?.properties[name]?.lx?.loading
+    "
+    :escapeHtml="
+      displaySchema?.properties[name]?.type === 'object'
+        ? model?.[name]?.escapeHtml
+        : displaySchema?.properties[name]?.lx?.escapeHtml
     "
   />
   <LxSteps

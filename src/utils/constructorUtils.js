@@ -25,6 +25,44 @@ export function getDefaultStateDictionary() {
   }));
 }
 
+export const dictionaryTypes = [
+  'draft',
+  'new',
+  'editing',
+  'edited',
+  'default',
+  'disabling',
+  'disabled',
+  'error',
+  'inactive',
+  'incomplete',
+  'finishing',
+  'finished',
+  'deleting',
+  'deleted',
+  'ongoing',
+  'signed',
+  'waiting',
+  'good',
+  'bad',
+  'red',
+  'green',
+  'blue',
+  'black',
+  'purple',
+  'orange',
+  'yellow',
+  'teal',
+  'red-full',
+  'green-full',
+  'blue-full',
+  'black-full',
+  'purple-full',
+  'orange-full',
+  'yellow-full',
+  'teal-full',
+].map((type) => ({ id: type, name: type }));
+
 export function getNewItemSchema(id) {
   switch (id) {
     case 'LxTextInput':
@@ -669,90 +707,10 @@ export function getOptionIcon(prop, option) {
   }
 }
 
-export const stateDisplayTypes = [
-  'draft',
-  'new',
-  'editing',
-  'edited',
-  'disabling',
-  'disabled',
-  'inactive',
-  'finishing',
-  'finished',
-  'deleting',
-  'deleted',
-  'ongoing',
-  'incomplete',
-  'waiting',
-  'signed',
-  'error',
-  'default',
-  'red',
-  'green',
-  'blue',
-  'black',
-  'purple',
-  'orange',
-  'yellow',
-  'teal',
-  'red-full',
-  'green-full',
-  'blue-full',
-  'black-full',
-  'purple-full',
-  'orange-full',
-  'yellow-full',
-  'teal-full',
-].map((type) => ({ id: type, name: type }));
-
 export const stateDisplayShapes = ['circle', 'diamond', 'icon', 'custom'].map((shape) => ({
   id: shape,
   name: shape,
 }));
-
-// Placeholder colors that LxMarkdownTextArea dictionary items support
-export const markdownPlaceholderTypes = [
-  'draft',
-  'new',
-  'editing',
-  'edited',
-  'disabling',
-  'inactive',
-  'finishing',
-  'finished',
-  'red',
-  'green',
-  'blue',
-  'purple',
-  'orange',
-  'yellow',
-].map((type) => ({ id: type, name: type }));
-
-export const dateTimePickerSpecialDateColors = [
-  'draft',
-  'new',
-  'editing',
-  'edited',
-  'disabling',
-  'inactive',
-  'finishing',
-  'finished',
-  'deleting',
-  'red-full',
-  'red',
-  'green-full',
-  'green',
-  'orange-full',
-  'orange',
-  'purple-full',
-  'purple',
-  'blue-full',
-  'blue',
-  'yellow-full',
-  'yellow',
-  'black-full',
-  'black',
-].map((type) => ({ id: type, name: type }));
 
 export const COMPONENT_SCHEMA_BUILDERS = {
   LxTextInput: (res, p) => {
@@ -829,7 +787,7 @@ export const COMPONENT_SCHEMA_BUILDERS = {
     res.lx.rowSpan = p.rowSpan || '1';
     res.lx.rowActionDefinitions = p.actionDefinitions;
     res.lx.rowActionGroupDefinitions = p.actionGroupDefinitions;
-    res.lx.orientation = p.orientation;
+    res.lx.rowOrientation = p.orientation;
     res.lx.inputId = p.inputId;
     res.lx.hideLabel = p.hideLabel;
   },

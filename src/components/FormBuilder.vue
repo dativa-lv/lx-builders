@@ -633,7 +633,7 @@ defineExpose({ validateModel, clearValidations, componentSelect });
           displaySchema?.properties[name]?.lx?.inputId ||
           (builderOptions?.useRegistry ? undefined : `${id}-${name}`)
         "
-        :orientation="displaySchema?.properties[name]?.lx?.orientation"
+        :orientation="displaySchema?.properties[name]?.lx?.rowOrientation"
         :actionDefinitions="displaySchema?.properties[name]?.lx?.rowActionDefinitions"
         :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.rowActionGroupDefinitions"
         :builderOptions="{
