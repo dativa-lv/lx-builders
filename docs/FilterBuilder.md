@@ -10,6 +10,9 @@ When expanded, it renders an `LxForm` with input fields generated from schema.
 
 The component includes built-in UX logic (labels, summaries, active-filter indicators) to reduce manual setup. If needed, you can override this behavior through props.
 
+Filter fields can also be arranged in stacks and containers. See
+[Stacks and containers](./FormBuilder.md#stacks-and-containers) for examples and nesting limits.
+
 ## Props
 
 LxFilterBuilder props:

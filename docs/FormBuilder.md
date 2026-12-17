@@ -1,5 +1,8 @@
 # LxFormBuilder Guide
 
+For examples of arranging fields inside stacks and containers, see
+[Stacks and containers](#stacks-and-containers).
+
 ## Schema attributes
 
 LxFormBuilder implements these **standard** JSON schema attributes:
@@ -236,7 +239,7 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 ### `type="object"`
  - `icon` - LxDataBlock `icon` prop
  - `nameAttribute` - LxDataBlock `name` prop
- - `columnCount` - LxForm `columnCount` prop
+ - `formColumnCount` - column count of the form inside LxDataBlock
  - `uppercase` - LxDataBlock `uppercase` prop
  - `size` - LxDataBlock `size` prop
  - `iconSet` - LxDataBlock `iconSet` prop
@@ -253,17 +256,19 @@ For more LX features, use custom schema attribute `lx` with these parameters:
 
 ## LxAppendableList
 
-When schema defines an array of objects (property `type="array"` and `items` is `Object`), Form Builder is using LxAppendableList to render that.
+When a schema defines an array of objects (`type="array"` and `items.type="object"`),
+Form Builder uses LxAppendableList.
 
 It is basically an LxForm inside another LxForm.
 
 Each attribute mentioned in properties list is an LxRow by itself, therefore all the usual LxFormBuilder props can be defined for each element.
 
-The only exception is that LxAppendableList cannot be used inside another LxAppendableList, so an array of objects inside an array of objects won't render even if defined.
+Nesting an LxAppendableList inside another container is not supported.
 
 ### LX attributes for LxAppendableList
   - `readOnly` - LxAppendableList readOnly prop
   - `expandable` - LxAppendableList expandable prop
+  - `idAttribute` - LxAppendableList idAttribute prop
   - `nameAttribute` - LxAppendableList nameAttribute prop
   - `descriptionAttribute` - LxAppendableList descriptionAttribute prop
   - `iconAttribute` - LxAppendableList iconAttribute prop
@@ -277,29 +282,75 @@ The only exception is that LxAppendableList cannot be used inside another LxAppe
   - `defaultExpanded` - LxAppendableList defaultExpanded prop
   - `expandedAttribute` - LxAppendableList expandedAttribute prop
   - `actionDefinitions` - LxAppendableList actionDefinitions prop
+  - `actionGroupDefinitions` - LxAppendableList actionGroupDefinitions prop
   - `toolbarActionDefinitions` - LxAppendableList toolbarActionDefinitions prop
+  - `toolbarActionGroupDefinitions` - LxAppendableList toolbarActionGroupDefinitions prop
   - `hasSelecting` - LxAppendableList hasSelecting prop
   - `selectionKind` - LxAppendableList selectionKind prop
+  - `selectableAttribute` - LxAppendableList selectableAttribute prop
   - `invalidAttribute` - LxAppendableList invalidAttribute prop
   - `selectedValues` - LxAppendableList selectedValues prop
+  - `labelId` - LxAppendableList labelId prop
   - `stickyToolbar` - LxAppendableList stickyToolbar prop
+  - `hasVirtualization` - LxAppendableList hasVirtualization prop
   - `texts` - LxAppendableList texts prop
+
+List actions, toolbar actions and selection changes are forwarded through `emit`.
+For an `actionClick`, the additional parameter is `{ item, index }`: `item` is the item's
+ID and `index` is its internal appendable key, not its array index.
 
 ## LxAppendableListSimple
 
-When schema defines an array of objects (property `type="array"` and `items` is `string`, `number`, `integer` or `boolean`), Form Builder is using LxAppendableListSimple to render that.
+When a schema defines an array of simple values (`items.type` is `string`, `number`, `integer` or `boolean`), Form Builder uses LxAppendableListSimple.
 
 This component works similarly to LxAppendableList, only difference is that LxAppendableListSimple operates not with object arrays, but with string, number, boolean arrays.
 
 ### LX attributes for LxAppendableListSimple
 
-LxAppendableListSimple has all the same LX attributes, except, `expandable`.
+LxAppendableListSimple supports a subset of the LxAppendableList attributes.
 
 ## LxDataBlock
 
-When schema defines an object (`type="object"`), Form Builder is using LxForm inside of LxDataBlock to render that.
+An object property with a model value is normally rendered as an LxDataBlock. Form Builder
+creates a form inside it and renders the object's `properties` as fields.
 
-Inside of this rows properties attribute LxForms fields can be defined.
+Use `lx.ariaLabel`, `lx.invalid` and `lx.invalidationMessage` to configure the block's
+accessibility and invalid state. Selection can be configured with `lx.hasSelecting`,
+`lx.selectionKind`, `lx.selectable` and `lx.selected`. Handle the generic `emit` event
+for `selectingClick` and `update:selected`; update `lx.selected` in the schema when the
+selection changes.
+
+## Stacks and containers
+
+Use an `LxStack` to arrange fields together. A container, such as an `LxDataBlock`,
+`LxAppendableList` or `LxLoaderView`, groups content and can also contain fields and stacks.
+These layouts can be used in FormBuilder, FilterBuilder and ViewBuilder.
+
+The largest supported layout on one branch is:
+
+```text
+Form or filters
+  Stack (optional)
+    Stack (optional)
+      Container
+        Form (created automatically)
+          Stack (optional)
+            Stack (optional)
+              Field
+```
+
+You do not need every level. For example, a field can be used directly, inside one stack,
+or inside a container without any stacks. Each branch can have up to two nested stacks
+before a container and up to two inside it. Without a container, the limit is two stacks.
+Sibling containers are allowed, but placing one container inside another is not supported.
+These nesting rules do not extend to modal editors.
+
+The automatically created form is not part of the schema or model. Put a data block's
+or loader view's children in its `properties`; for an appendable list, use
+`items.properties`. Do not add a `form` property around them.
+
+Layouts beyond these limits may fall back to another component rather than showing the
+requested layout. Test such cases before relying on them.
 
 ## Additional information
 
@@ -759,6 +810,7 @@ List of added components their types and main props:
 | LxButton | 'button' | 'string', 'object' | `label` |
 | LxCamera | 'camera' | 'string' | - |
 | LxCheckbox | 'checkbox' | 'boolean' | - |
+| LxConfirmButton | 'confirmButton' | 'string', 'object' | `label` |
 | LxContentSwitcher | 'contentSwitcher' | 'string' | - |
 | LxDataVisualizer | 'dataVisualizer' | 'array', 'object' | `items` |
 | LxDropdownMenu | 'dropDownMenu' | 'string', 'object' | `label` |
@@ -774,6 +826,7 @@ List of added components their types and main props:
 | LxPersonDisplay | 'personDisplay' | 'string', 'array', 'object' | `value` |
 | LxQr | 'qr' | 'string', 'object' | `value` |
 | LxQrScanner | 'qrScanner' | 'object' | - |
+| LxRadioButton | 'radio' | 'boolean' | - |
 | LxRating | 'ratings' | 'integer', 'number' | - |
 | LxRichTextDisplay | 'richTextDisplay' | 'string', 'object' | `value` |
 | LxStateDisplay | 'stateDisplay' | 'string', 'object' | `value` |
@@ -866,7 +919,7 @@ There are 2 ways to define LxList customItem layout:
  - `lx.hasCustomItems === 'default'`
  - `lx.hasCustomItems === 'nested'`
 
- These are 7 different display types for List items that can be defined using `lx.displayType` attribute:
+ These are 8 different display types for List items that can be defined using `lx.displayType` attribute:
 
 | displayType | type | description |
 | -------- | ------- |  ------- | 
@@ -877,10 +930,11 @@ There are 2 ways to define LxList customItem layout:
 | 'personDisplay' | 'string', 'object'  | Displays person information using LxPersonDisplay | 
 | 'icon' | 'string', 'object' | Displays icon using LxIcon | 
 | 'badge' | 'string', 'object' | Displays badge using  LxBadge | 
+| 'searchableText' | 'string', 'object' | Displays value using LxSearchableText, highlights the part matching the list `searchString` | 
 | `not-defined` | 'string' | Displays value using basic text | 
 
 
-Component display types (`flag`, `stateDisplay`, `personDisplay`, `icon`, `badge`) and text display types (`primaryText`, `secondaryText`, `text`) can use `lx.dataSource` to define where their props (including `value`) are taken from:
+Component display types (`flag`, `stateDisplay`, `personDisplay`, `icon`, `badge`, `searchableText`) and text display types (`primaryText`, `secondaryText`, `text`) can use `lx.dataSource` to define where their props (including `value`) are taken from:
 - `'schema'` - props are taken only from `lx` attributes in schema, e.g. `lx.value`
 - `'model'` - props are taken only from the model, either as a value or as an object, e.g. `{ value: 'Text', type: 'good', icon: 'info' }`
 - not defined - model values override `lx` attributes in schema
@@ -953,9 +1007,12 @@ const model = {
 
 ### hasCustomItems === 'nested'
 
-This variant is used to display nested object elements. It allows to put LxStack inside another LxStack, thus allowing more flexible layouts.
+Use this variant to arrange a list item's display values in up to two nested stacks.
+Define each stack as an object with `lx.displayType: 'stack'`. By default, its values
+come from the corresponding object in the list item.
 
-Stack element can be defined using `lx.displayType = 'stack'`.
+For example, the `name` below comes from `outerStack.innerStack.name`. When an item
+field uses `lx.modelPath`, the path is instead resolved from the original list item.
 
 ```js
 const schema = {
@@ -967,90 +1024,43 @@ const schema = {
       lx: {
         displayType: 'list',
         listType: '1',
-        hasCustomItems: 'default',
-        stack: {
-          orientation: 'horizontal',
-          verticalAlignment: 'center',
-          mode: 'grid',
-          horizontalConfig: ['*', '*'],
-          verticalConfig: ['*', 'auto'],
-        },
+        hasCustomItems: 'nested',
       },
       items: {
+        type: 'object',
         properties: {
           outerStack: {
             type: 'object',
-            lx: {
-              displayType: 'stack'
-            },
+            lx: { displayType: 'stack' },
             properties: {
-              id: {
-                type: 'string',
-                title: 'ID',
-              },
               innerStack: {
                 type: 'object',
-                lx: {
-                  displayType: 'stack'
-                },
+                lx: { displayType: 'stack' },
                 properties: {
                   name: {
                     type: 'string',
-                    title: 'Name',
-                    lx: {
-                      displayType: 'primaryText',
-                      stackRow: '1',
-                      stackColumn: '2',
-                    },
+                    lx: { displayType: 'primaryText' },
                   },
                   country: {
                     type: 'string',
-                    title: 'Country',
-                    lx: {
-                      displayType: 'flag',
-                      stackRow: '2',
-                      stackColumn: 2,
-                    },
+                    lx: { displayType: 'flag' },
                   },
-                }
+                },
               },
-            }
-          },
-          id: {
-            type: 'string',
-            title: 'ID',
-          },
-          name: {
-            type: 'string',
-            title: 'Name',
-            lx: {
-              displayType: 'primaryText',
-              stackRow: '1',
-              stackColumn: '2',
-            },
-          },
-          country: {
-            type: 'string',
-            title: 'Country',
-            lx: {
-              displayType: 'flag',
-              stackRow: '2',
-              stackColumn: 2,
             },
           },
         },
       },
     },
   },
-}
+};
 
 const model = {
   nestedList: [
-    { outerStack: {id: '1', innterName: {name: 'Latvia', country: 'lv'}}},
-    { outerStack: { id: '2', innterName: {name: 'Lithuania', country: 'lt'}}},
-    { outerStack: { id: '3', innterName: {name: 'Estonia', country: 'ee'}}},
-  ]
-}
+    { id: '1', outerStack: { innerStack: { name: 'Latvia', country: 'lv' } } },
+    { id: '2', outerStack: { innerStack: { name: 'Lithuania', country: 'lt' } } },
+  ],
+};
 ```
 
 ### Validations
@@ -1269,6 +1279,95 @@ schema:
       tabindex: '0',
       labelId: null,
     }
+  }
+}
+```
+
+### LxConfirmButton
+
+A confirm button displays a confirmation dialog before its action. Use a string model
+value for the button label, or an object model value to configure its properties.
+
+#### type="string"
+schema:
+```js
+{
+  confirmButton: {
+    type: 'string',
+    lx: {
+      displayType: 'confirmButton',
+      title: 'button title',
+      busyTooltip: '',
+      icon: 'delete',
+      iconSet: 'cds',
+      iconVariant: 'default',
+      kind: 'primary',
+      variant: 'default',
+      destructive: true,
+      disabled: false,
+      loading: false,
+      busy: false,
+      ariaLabel: null,
+      badge: '',
+      badgeIcon: 'info',
+      badgeType: 'default',
+      badgeTitle: 'button badge title',
+      active: false,
+      tabindex: 0,
+      customClass: '',
+      dialogKind: 'default',
+      texts: {},
+    }
+  }
+}
+```
+
+modelValue:
+
+```js
+{
+  confirmButton: 'button label',
+}
+```
+
+#### type="object"
+schema:
+```js
+{
+  confirmButton: {
+    type: 'object',
+    lx: {
+      displayType: 'confirmButton'
+    }
+  }
+}
+```
+
+```js
+{
+  confirmButton: {
+    label: 'button label',
+    title: 'button title',
+    busyTooltip: '',
+    icon: 'delete',
+    iconSet: 'cds',
+    iconVariant: 'default',
+    kind: 'primary',
+    variant: 'default',
+    destructive: true,
+    disabled: false,
+    loading: false,
+    busy: false,
+    ariaLabel: null,
+    badge: '',
+    badgeIcon: 'info',
+    badgeType: 'default',
+    badgeTitle: 'button badge title',
+    active: false,
+    tabindex: 0,
+    customClass: '',
+    dialogKind: 'default',
+    texts: {},
   }
 }
 ```
@@ -1661,7 +1760,8 @@ schema:
   link: {
     type: 'string',
     lx: {
-      displayType: 'link'
+      displayType: 'link',
+      href: '/profile',
     }
   }
 }
@@ -1670,7 +1770,7 @@ schema:
 modelValue: 
 ```js
 {
-  link: '/profile',
+  link: 'Link to profile',
 }
 ```
 
@@ -1682,7 +1782,7 @@ schema:
   link: {
     type: 'object',
     lx: {
-      displayType: 'link'
+      displayType: 'link',
     }
   }
 }
@@ -1691,7 +1791,7 @@ schema:
 modelValue: 
 ```js
 {
-  link: { name: 'profile' },
+  link: { value: 'Link to profile', href: '/profile' },
 }
 ```
 
@@ -1882,6 +1982,44 @@ modelValue:
       actionDefinitions: [],
       helperText: null,
       helperTextKind: 'label',
+    }
+  }
+}
+```
+
+### LxRadioButton
+
+Use a boolean model value to control whether the radio button is selected.
+
+```js
+{
+  radio: {
+    type: 'boolean',
+    lx: {
+      displayType: 'radio',
+      groupId: 'group-id',
+      label: 'label',
+      disabled: false,
+      required: false,
+      value: 'none',
+      tabindex: '0',
+      labelId: null,
+    }
+  }
+}
+```
+
+### LxSearchableText
+
+Use `searchableText` in a custom list item to display text with matching search terms
+highlighted. The list passes its search string to the component automatically.
+
+```js
+{
+  name: {
+    type: 'string',
+    lx: {
+      displayType: 'searchableText',
     }
   }
 }

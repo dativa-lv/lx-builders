@@ -2,10 +2,10 @@
 import { computed, onBeforeMount, watch, ref } from 'vue';
 
 import {
-  LxStack,
   LxForm,
   LxSection,
   LxRow,
+  LxExpander,
   lxStringUtils,
   lxDevUtils,
   lxFormatUtils,
@@ -20,6 +20,9 @@ import { required, helpers, minValue, maxValue, minLength, maxLength } from '@vu
 import LxFormBuilder from '@/components/FormBuilder.vue';
 import LxFormBuilderItem from '@/components/FormBuilderItem.vue';
 import LxFormBuilderListItem from '@/components/FormBuilderListItem.vue';
+import LxBuilderDisplayLayout from '@/components/BuilderDisplayLayout.vue';
+import { selectRowComponent } from '@/utils/componentSelectUtils';
+import { applyAppendableListDefaults } from '@/utils/builderUtils';
 
 const props = defineProps({
   /**
@@ -142,8 +145,12 @@ function addDefaultValues() {
           target[key] = value.default;
         }
       }
-      if (
-        (value?.properties && value?.lx?.displayType === 'stack') ||
+      if (selectRowComponent(value, { value: target[key] }) === 'appendableList') {
+        // eslint-disable-next-line no-param-reassign
+        target[key] = applyAppendableListDefaults(target[key], value);
+      } else if (
+        (value?.properties &&
+          ['stack', 'expander', 'loaderView'].includes(value?.lx?.displayType)) ||
         value?.lx?.displayType === 'form' ||
         value?.lx?.displayType === 'section' ||
         value?.items?.properties
@@ -688,52 +695,10 @@ defineExpose({ validateModel, clearValidations });
         >
           <template #header>{{ row?.title }}</template>
           <template #preHeader v-if="row?.lx?.preHeader">
-            <template v-for="(item, itemName) in row?.lx?.preHeader?.properties" :key="itemName">
-              <LxStack
-                v-if="item?.lx?.displayType === 'stack'"
-                :id="`${id}-${name}-${itemName}`"
-                :orientation="item?.lx?.orientation"
-                :kind="item?.lx?.kind"
-                :mode="item?.lx?.mode"
-                :horizontalAlignment="item?.lx?.horizontalAlignment"
-                :verticalAlignment="item?.lx?.verticalAlignment"
-                :horizontalConfig="item?.lx?.horizontalConfig"
-                :verticalConfig="item?.lx?.verticalConfig"
-              >
-                <template
-                  v-for="(nestedItem, nestedItemName) in item?.properties"
-                  :key="nestedItemName"
-                >
-                  <LxStack
-                    v-if="nestedItem?.lx?.displayType === 'stack'"
-                    :id="`${id}-${name}-${itemName}-${nestedItemName}`"
-                    :orientation="nestedItem?.lx?.orientation"
-                    :kind="nestedItem?.lx?.kind"
-                    :mode="nestedItem?.lx?.mode"
-                    :horizontalAlignment="nestedItem?.lx?.horizontalAlignment"
-                    :verticalAlignment="nestedItem?.lx?.verticalAlignment"
-                    :horizontalConfig="nestedItem?.lx?.horizontalConfig"
-                    :verticalConfig="nestedItem?.lx?.verticalConfig"
-                  >
-                    <template
-                      v-for="(innerNestedItem, innerNestedItemName) in nestedItem?.properties"
-                      :key="innerNestedItemName"
-                    >
-                      <LxFormBuilderListItem
-                        :itemValue="innerNestedItem"
-                        :itemName="innerNestedItemName"
-                      />
-                    </template>
-                  </LxStack>
-                  <LxFormBuilderListItem
-                    v-else
-                    :itemValue="nestedItem"
-                    :itemName="nestedItemName"
-                  />
-                </template>
-              </LxStack>
-              <LxFormBuilderListItem :itemValue="item" :itemName="itemName" v-else />
-            </template>
+            <LxBuilderDisplayLayout
+              :id="`${id}-${name}`"
+              :properties="row.lx.preHeader.properties"
+            />
           </template>
           <template #preHeaderInfo v-if="row?.lx?.preHeaderInfo">
             <LxRow
@@ -756,52 +721,10 @@ defineExpose({ validateModel, clearValidations });
             </LxRow>
           </template>
           <template #postHeader v-if="row?.lx?.postHeader">
-            <template v-for="(item, itemName) in row?.lx?.postHeader?.properties" :key="itemName">
-              <LxStack
-                v-if="item?.lx?.displayType === 'stack'"
-                :id="`${id}-${name}-${itemName}`"
-                :orientation="item?.lx?.orientation"
-                :kind="item?.lx?.kind"
-                :mode="item?.lx?.mode"
-                :horizontalAlignment="item?.lx?.horizontalAlignment"
-                :verticalAlignment="item?.lx?.verticalAlignment"
-                :horizontalConfig="item?.lx?.horizontalConfig"
-                :verticalConfig="item?.lx?.verticalConfig"
-              >
-                <template
-                  v-for="(nestedItem, nestedItemName) in item?.properties"
-                  :key="nestedItemName"
-                >
-                  <LxStack
-                    v-if="nestedItem?.lx?.displayType === 'stack'"
-                    :id="`${id}-${name}-${itemName}-${nestedItemName}`"
-                    :orientation="nestedItem?.lx?.orientation"
-                    :kind="nestedItem?.lx?.kind"
-                    :mode="nestedItem?.lx?.mode"
-                    :horizontalAlignment="nestedItem?.lx?.horizontalAlignment"
-                    :verticalAlignment="nestedItem?.lx?.verticalAlignment"
-                    :horizontalConfig="nestedItem?.lx?.horizontalConfig"
-                    :verticalConfig="nestedItem?.lx?.verticalConfig"
-                  >
-                    <template
-                      v-for="(innerNestedItem, innerNestedItemName) in nestedItem?.properties"
-                      :key="innerNestedItemName"
-                    >
-                      <LxFormBuilderListItem
-                        :itemValue="innerNestedItem"
-                        :itemName="innerNestedItemName"
-                      />
-                    </template>
-                  </LxStack>
-                  <LxFormBuilderListItem
-                    v-else
-                    :itemValue="nestedItem"
-                    :itemName="nestedItemName"
-                  />
-                </template>
-              </LxStack>
-              <LxFormBuilderListItem :itemValue="item" :itemName="itemName" v-else />
-            </template>
+            <LxBuilderDisplayLayout
+              :id="`${id}-${name}`"
+              :properties="row.lx.postHeader.properties"
+            />
           </template>
           <template #sections>
             <template
@@ -897,108 +820,60 @@ defineExpose({ validateModel, clearValidations });
             />
           </template>
         </LxForm>
-        <LxStack
-          v-else-if="row?.lx?.displayType === 'stack'"
+        <LxExpander
+          v-else-if="row?.lx?.displayType === 'expander' && row?.type === 'object'"
           :id="`${id}-${name}`"
-          :orientation="row?.lx?.orientation"
+          :ariaLabel="row?.lx?.ariaLabel"
+          :label="row?.lx?.label || row?.title"
+          :description="row?.lx?.description || row?.description"
+          :modelValue="!!row?.lx?.expanded"
+          :region="row?.lx?.region"
+          :icon="row?.lx?.icon"
+          :iconSet="row?.lx?.iconSet"
+          :tooltip="row?.lx?.tooltip"
           :kind="row?.lx?.kind"
-          :mode="row?.lx?.mode"
-          :horizontalAlignment="row?.lx?.horizontalAlignment"
-          :verticalAlignment="row?.lx?.verticalAlignment"
-          :horizontalConfig="row?.lx?.horizontalConfig"
-          :verticalConfig="row?.lx?.verticalConfig"
-          :builderOptions="{
-            schemaPath: `${name}`,
-            componentStack: [{ id, name: 'LxViewLayout' }],
-            useRegistry: builderOptions?.useRegistry,
-          }"
+          :disabled="row?.lx?.disabled"
+          :invalid="row?.lx?.invalid"
+          :invalidationMessage="row?.lx?.invalidationMessage"
+          :variant="row?.lx?.variant"
+          :renderMode="row?.lx?.renderMode"
+          :hasShortlistReset="row?.lx?.hasShortlistReset"
+          :badge="row?.lx?.badge"
+          :badgeIcon="row?.lx?.badgeIcon"
+          :badgeType="row?.lx?.badgeType"
+          :badgeTitle="row?.lx?.badgeTitle"
+          :customClass="row?.lx?.customClass"
+          :texts="row?.lx?.texts"
+          :actionDefinitions="row?.lx?.actionDefinitions"
+          :actionGroupDefinitions="row?.lx?.actionGroupDefinitions"
+          @resetFilters="() => componentEmit('resetFilters', name)"
+          @actionClick="(action) => componentEmit('actionClick', name, action)"
         >
-          <template
-            v-for="(item, itemName) in schema?.properties?.[name]?.properties"
-            :key="itemName"
-          >
-            <LxStack
-              v-if="item?.lx?.displayType === 'stack'"
-              :id="`${id}-${name}-${itemName}`"
-              :orientation="item?.lx?.orientation"
-              :kind="item?.lx?.kind"
-              :mode="item?.lx?.mode"
-              :horizontalAlignment="item?.lx?.horizontalAlignment"
-              :verticalAlignment="item?.lx?.verticalAlignment"
-              :horizontalConfig="item?.lx?.horizontalConfig"
-              :verticalConfig="item?.lx?.verticalConfig"
-              :builderOptions="{
-                schemaPath: `${name}.${itemName}`,
-                componentStack: [
-                  { id, name: 'LxViewLayout' },
-                  { id: `${id}-${name}`, name: 'LxStack' },
-                ],
-                useRegistry: builderOptions?.useRegistry,
-              }"
-            >
-              <template
-                v-for="(item2, itemName2) in schema?.properties?.[name]?.properties?.[itemName]
-                  ?.properties"
-                :key="itemName2"
-              >
-                <LxFormBuilderItem
-                  v-if="model?.[name]"
-                  :id="`${id}-${name}-${itemName}-${itemName2}`"
-                  v-model="model[name][itemName]"
-                  :schema="schema?.properties?.[name]?.properties?.[itemName]"
-                  :displaySchema="displaySchema?.properties?.[name]?.properties?.[itemName]"
-                  :row="item2"
-                  :name="itemName2"
-                  :readOnly="readOnly"
-                  :parentName="`${name}.${itemName}`"
-                  :vv="vv"
-                  :texts="displayTexts"
-                  :validations="validations?.[name]?.[itemName]"
-                  :builderOptions="{
-                    schemaPath: `${name}.${itemName}`,
-                    componentStack: [
-                      { id, name: 'LxViewLayout' },
-                      { id: `${id}-${name}`, name: 'LxStack' },
-                      { id: `${id}-${name}-${itemName}`, name: 'LxStack' },
-                    ],
-                    useRegistry: builderOptions?.useRegistry,
-                  }"
-                  @rowActionClick="
-                    (a, b, c, d) => rowActionClicked(a, b, `${name}.${itemName}.${c}`, d)
-                  "
-                  @emit="(a, b, c, d) => componentEmit(a, `${name}.${itemName}.${b}`, c, d)"
-                />
-              </template>
-            </LxStack>
+          <template v-for="(item, itemName) in row.properties" :key="itemName">
             <LxFormBuilderItem
-              v-else-if="item?.lx?.displayType !== 'stack' && model"
+              v-if="model?.[name]"
               :id="`${id}-${name}`"
               v-model="model[name]"
-              :schema="schema?.properties?.[name]"
-              :displaySchema="displaySchema?.properties?.[name]"
+              :schema="row"
+              :displaySchema="row"
+              :orderedObject="row.properties"
               :row="item"
               :name="itemName"
-              :readOnly="readOnly"
-              :parentName="`${name}`"
+              :parentName="name"
+              :readOnly="row?.readOnly ?? readOnly"
               :vv="vv"
-              :texts="displayTexts"
               :validations="validations?.[name]"
-              :builderOptions="{
-                schemaPath: `${name}`,
-                componentStack: [
-                  { id, name: 'LxViewLayout' },
-                  { id: `${id}-${name}`, name: 'LxStack' },
-                ],
-                useRegistry: builderOptions?.useRegistry,
-              }"
-              @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, `${name}.${c}`, d)"
-              @emit="(a, b, c, d) => componentEmit(a, `${name}.${b}`, c, d)"
+              :texts="displayTexts"
+              :allowContainers="true"
+              :builderOptions="null"
+              @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, c, d)"
+              @emit="(a, b, c, d) => componentEmit(a, b, c, d)"
             />
           </template>
-        </LxStack>
-
+        </LxExpander>
         <LxFormBuilderItem
           v-else-if="row?.lx?.displayType !== 'filters'"
+          :id="id"
           v-model="model"
           :schema="schema"
           :displaySchema="displaySchema"
@@ -1008,6 +883,7 @@ defineExpose({ validateModel, clearValidations });
           :texts="displayTexts"
           :vv="vv"
           :validations="validations"
+          :allowContainers="true"
           :builderOptions="{
             componentStack: [{ id, name: 'LxViewLayout' }],
             useRegistry: builderOptions?.useRegistry,

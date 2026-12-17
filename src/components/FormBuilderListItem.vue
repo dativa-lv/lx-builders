@@ -9,6 +9,7 @@ import {
   lxFormatUtils,
   lxStringUtils,
   lxBuilderUtils,
+  LxSearchableText,
 } from '@dativa-lv/lx-ui';
 
 import { computed, getCurrentInstance, onUnmounted } from 'vue';
@@ -21,6 +22,7 @@ const props = defineProps({
   useStyles: { type: Boolean, default: false },
   row: { type: Object, default: null },
   listPath: { type: String, default: null },
+  searchString: { type: String, default: '' }, // Search string for LxSearchableText component
   builderOptions: { type: Object, default: () => ({}) },
 });
 
@@ -209,6 +211,11 @@ if (props.builderOptions?.useRegistry && isNotComponent(props.itemValue)) {
     :type="getProp('type')"
     :tooltipDisabled="getProp('tooltipDisabled')"
     :builderOptions="builderOptions"
+  />
+  <LxSearchableText
+    v-else-if="itemValue?.lx?.displayType === 'searchableText'"
+    :value="getProp('value')"
+    :searchString="searchString"
   />
   <p
     v-else

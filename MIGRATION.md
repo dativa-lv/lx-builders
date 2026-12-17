@@ -1,5 +1,44 @@
 # LX/UI Builder Migration Guide
 
+## 2.3.17 → 2.3.18
+
+### Link schema definition
+
+For a link with `type: 'string'`, the model value is now the link text, not the URL.
+Move the URL to `lx.href`. You can also set default link text with `lx.value`.
+
+```js
+// Before: the model value was the URL
+const oldProperties = {
+  profile: { type: 'string', lx: { displayType: 'link' } },
+};
+const oldModelValue = { profile: '/profile' };
+
+// After: the schema provides the URL and the model provides the text
+const newProperties = {
+  profile: {
+    type: 'string',
+    lx: { displayType: 'link', href: '/profile' },
+  },
+};
+const newModelValue = { profile: 'View profile' };
+```
+
+### Row actions in container and modal fields
+
+Rows now use only `lx.rowActionDefinitions`. In saved schemas, move row actions from
+`lx.actionDefinitions` to `lx.rowActionDefinitions` for fields inside appendable lists
+(including simple lists), data blocks, and modal editors. Component actions remain in
+`lx.actionDefinitions`; if both are needed, define them separately.
+
+```js
+// Before
+{ type: 'string', lx: { actionDefinitions: [{ id: 'help', name: 'Help' }] } }
+
+// After
+{ type: 'string', lx: { rowActionDefinitions: [{ id: 'help', name: 'Help' }] } }
+```
+
 ## 2.2.15 → 2.3
 
 ### Breaking changes

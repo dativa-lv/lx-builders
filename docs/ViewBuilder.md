@@ -2,13 +2,56 @@
 
 LxViewBuilder is a declarative component for building views using JSON Schema.
 
-It work on the same principles as [LxFormBuilder](./FormBuilder.md), so this guide will only describe the additional features.
+It works on the same principles as [LxFormBuilder](./FormBuilder.md), so this guide describes the additional features.
 
-ViewBuilder can render the same components as FormBuilder plus LxForm and LxFilterBuilder. Components can be rendered directly inside view, inside stack, inside LxForm.
+ViewBuilder can render the same components as FormBuilder plus LxForm, LxFilterBuilder, and LxExpander. Components can be rendered directly inside view, inside stack, inside LxForm.
 These additional components can be rendered using different `lx.displayType` values:
 - `form` - renders LxForm
 - `section` - when used inside LxForm, renders LxSection
 - `filters` - renders LxFilter as LxFilterBuilder
+- `expander` - renders LxExpander as a root property of the view schema
+
+For shared layout rules and examples, see
+[Stacks and containers](./FormBuilder.md#stacks-and-containers).
+
+## LxExpander
+
+Use `lx.displayType: 'expander'` on an object at the **root of the ViewBuilder schema**.
+The expander can contain fields, stacks and the supported containers. Its children are
+rendered directly; the expander does not create an extra form or rows around them.
+
+```js
+const schema = {
+  type: 'object',
+  properties: {
+    details: {
+      type: 'object',
+      title: 'Details',
+      lx: { displayType: 'expander', expanded: true },
+      properties: {
+        contact: {
+          type: 'object',
+          lx: { displayType: 'stack' },
+          properties: {
+            email: { type: 'string', title: 'Email' },
+          },
+        },
+      },
+    },
+  },
+};
+
+const modelValue = {
+  details: { contact: { email: 'alex@example.com' } },
+};
+```
+
+`lx.expanded` sets the initial expanded state. The email value is stored at
+`details.contact.email`.
+
+An expander inside a form, stack, container or another expander is not supported. It uses
+the existing object fallback instead, so it may appear as a data block rather than an
+expander.
 
 ## Examples
 
@@ -104,6 +147,9 @@ The measurement section contains number input field and unit section dropdown fo
 The form also has 2 actions - save and cancel.
 
 #### Form header
+
+`preHeader` and `postHeader` support display elements directly or inside up to two nested
+stacks. These layouts use schema values, not the form model.
 
 ```js
 const schema = {

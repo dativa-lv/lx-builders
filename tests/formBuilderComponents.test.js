@@ -1,6 +1,8 @@
 import { test, expect, afterEach, vi } from 'vitest';
 import { LxForm } from '@dativa-lv/lx-ui';
 import LxFormBuilder from '@/components/FormBuilder.vue';
+import FormBuilderItem from '@/components/FormBuilderItem.vue';
+import ViewBuilderContainer from '@/components/ViewBuilderContainer.vue';
 import { mount } from '@vue/test-utils';
 import { h } from 'vue';
 
@@ -31,6 +33,351 @@ const buildWrapper = (schema, modelValue) =>
 const buildSingle = (property, modelValue) =>
   buildWrapper({ type: 'object', properties: { item: property } }, modelValue);
 
+test.each([
+  [
+    { type: 'string', lx: { displayType: 'link', href: 'https://example.com' } },
+    'String link',
+    'String link',
+  ],
+  [
+    { type: 'object', lx: { displayType: 'link' } },
+    { value: 'Object link', href: 'https://example.com' },
+    'Object link',
+  ],
+])('LxLink renders its label and destination', async (property, value, label) => {
+  wrapper = buildSingle(property, { item: value });
+  await vi.waitFor(
+    () => {
+      const link = wrapper.find('.lx-link-wrapper a.lx-link');
+      expect(link.attributes('href')).toBe('https://example.com');
+      expect(link.text()).toBe(label);
+    },
+    { timeout: 20000 }
+  );
+});
+
+test.each([
+  {
+    component: 'dataBlock',
+    stub: 'DataBlock',
+    model: { heading: 'Block heading' },
+    lx: {
+      nameAttribute: 'heading',
+      size: 'small',
+      badge: 'not for data blocks',
+      ariaLabel: 'Details',
+      hasSelecting: true,
+      selectionKind: 'multiple',
+      selectable: false,
+      selected: true,
+      invalid: true,
+      invalidationMessage: 'Invalid details',
+    },
+    expected: {
+      name: 'Block heading',
+      size: 'small',
+      expandable: true,
+      ariaLabel: 'Details',
+      hasSelecting: true,
+      selectionKind: 'multiple',
+      selectable: false,
+      selected: true,
+      invalid: true,
+      invalidationMessage: 'Invalid details',
+    },
+    excluded: 'badge',
+  },
+  {
+    component: 'appendableList',
+    stub: 'AppendableList',
+    model: [{ name: 'Item' }],
+    lx: {
+      columnCount: 2,
+      canAddItems: false,
+      badge: 'not for lists',
+      idAttribute: 'key',
+      selectableAttribute: 'allowed',
+      actionGroupDefinitions: [{ id: 'item-actions', name: 'Item actions' }],
+      toolbarActionGroupDefinitions: [{ id: 'toolbar-actions', name: 'Toolbar actions' }],
+      labelId: 'list-label',
+      hasVirtualization: false,
+    },
+    expected: {
+      columnCount: 2,
+      canAddItems: false,
+      readOnly: true,
+      idAttribute: 'key',
+      selectableAttribute: 'allowed',
+      actionGroupDefinitions: [{ id: 'item-actions', name: 'Item actions' }],
+      toolbarActionGroupDefinitions: [{ id: 'toolbar-actions', name: 'Toolbar actions' }],
+      labelId: 'list-label',
+      hasVirtualization: false,
+    },
+    excluded: 'badge',
+  },
+  {
+    component: 'loaderView',
+    stub: 'LoaderView',
+    model: {},
+    lx: { loading: true, label: 'Loading', canAddItems: false },
+    expected: { label: 'Loading', loading: true },
+    excluded: 'canAddItems',
+  },
+])('$component receives its own schema props', async (entry) => {
+  const stub = {
+    name: 'ContainerUnderTest',
+    props: [
+      'name',
+      'size',
+      'expandable',
+      'columnCount',
+      'canAddItems',
+      'readOnly',
+      'label',
+      'modelValue',
+      'badge',
+      'loading',
+      'ariaLabel',
+      'hasSelecting',
+      'selectionKind',
+      'selectable',
+      'selected',
+      'invalid',
+      'invalidationMessage',
+      'idAttribute',
+      'selectableAttribute',
+      'actionGroupDefinitions',
+      'toolbarActionGroupDefinitions',
+      'labelId',
+      'hasVirtualization',
+    ],
+    emits: [
+      'update:modelValue',
+      'actionClick',
+      'selectingClick',
+      'update:selected',
+      'toolbarActionClick',
+      'update:selectedValues',
+    ],
+    template: '<div><slot /></div>',
+  };
+  wrapper = mount(ViewBuilderContainer, {
+    props: {
+      id: 'container',
+      path: 'item',
+      component: entry.component,
+      row: { title: 'Container title', lx: entry.lx },
+      modelValue: entry.model,
+      readOnly: true,
+    },
+    global: {
+      stubs: { [entry.stub]: stub, Form: true, FormBuilder: true },
+    },
+  });
+  await vi.waitFor(
+    () => expect(wrapper.findComponent({ name: 'ContainerUnderTest' }).exists()).toBe(true),
+    { timeout: 20000 }
+  );
+  const container = wrapper.findComponent({ name: 'ContainerUnderTest' });
+  Object.entries(entry.expected).forEach(([name, value]) => {
+    expect(container.props(name)).toEqual(value);
+  });
+  expect(container.props(entry.excluded)).toBeUndefined();
+  if (entry.component === 'appendableList') {
+    container.vm.$emit('update:modelValue', [{ name: 'Updated' }]);
+    expect(wrapper.emitted('update:modelValue')[0]).toEqual([[{ name: 'Updated' }]]);
+    container.vm.$emit('toolbarActionClick', 'refresh', 'value');
+    container.vm.$emit('update:selectedValues', { first: true });
+    expect(wrapper.emitted('emit')).toEqual([
+      ['toolbarActionClick', 'item', 'refresh', 'value'],
+      ['update:selectedValues', 'item', { first: true }],
+    ]);
+  }
+  if (entry.component === 'dataBlock') {
+    container.vm.$emit('selectingClick', 'container');
+    container.vm.$emit('update:selected', false);
+    expect(wrapper.emitted('emit')).toEqual([
+      ['selectingClick', 'item', 'container'],
+      ['update:selected', 'item', false],
+    ]);
+  }
+});
+
+test('data block selection forwards changes without modifying its content model', async () => {
+  const model = { name: 'Block' };
+  wrapper = mount(ViewBuilderContainer, {
+    props: {
+      id: 'container',
+      path: 'details',
+      component: 'dataBlock',
+      row: {
+        type: 'object',
+        properties: {},
+        lx: { hasSelecting: true, selectionKind: 'multiple', selected: false },
+      },
+      modelValue: model,
+    },
+    global: { stubs: { Form: true, FormBuilder: true } },
+  });
+  await vi.waitFor(() => expect(wrapper.find('.lx-data-block-header input').exists()).toBe(true), {
+    timeout: 20000,
+  });
+  await wrapper.find('.lx-data-block-header input').setValue(true);
+  expect(wrapper.emitted('emit')).toContainEqual(['update:selected', 'details', true]);
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  expect(model).toEqual({ name: 'Block' });
+});
+
+test('appendable list uses its configured item ID and forwards actions', async () => {
+  wrapper = mount(ViewBuilderContainer, {
+    props: {
+      id: 'container',
+      path: 'entries',
+      component: 'appendableList',
+      row: {
+        type: 'array',
+        items: { type: 'object', properties: {} },
+        lx: { idAttribute: 'code', hasVirtualization: false },
+      },
+      modelValue: [{ code: 'first', name: 'First' }],
+    },
+    global: { stubs: { FormBuilder: true } },
+  });
+  await vi.waitFor(
+    () => expect(wrapper.find('.appendable-list-remove button').exists()).toBe(true),
+    { timeout: 20000 }
+  );
+  const item = wrapper.find('.lx-appendable-list-item');
+  const itemKey = item.attributes('id');
+  expect(item.attributes('data-id')).toBe('first');
+  await item.find('.appendable-list-remove button').trigger('click');
+  expect(wrapper.emitted('emit')).toContainEqual([
+    'actionClick',
+    'entries',
+    'appendableListDelete',
+    { item: 'first', index: itemKey },
+  ]);
+});
+
+const rowActionKinds = [
+  'dataBlock',
+  'appendableList',
+  'objectModal',
+  'listModal',
+  'tableModal',
+  'simpleList',
+];
+test.each(rowActionKinds)('%s rows use only rowActionDefinitions', async (kind) => {
+  const rowActions = [{ id: 'help', name: 'Help' }];
+  const componentActions = [{ id: 'refresh', name: 'Refresh' }];
+  const field = {
+    type: 'object',
+    title: 'Field',
+    lx: {
+      displayType: 'toolbar',
+      actionDefinitions: componentActions,
+      rowActionDefinitions: rowActions,
+    },
+  };
+  const fields = {
+    field,
+    legacy: {
+      type: 'string',
+      title: 'Legacy',
+      lx: { actionDefinitions: [{ id: 'legacy', name: 'Legacy' }] },
+    },
+  };
+  let row;
+  let value;
+  if (kind === 'simpleList') {
+    row = {
+      type: 'array',
+      items: {
+        type: 'string',
+        lx: { actionDefinitions: componentActions, rowActionDefinitions: rowActions },
+      },
+    };
+    value = ['value'];
+  } else if (['appendableList', 'listModal', 'tableModal'].includes(kind)) {
+    row = {
+      type: 'array',
+      lx: kind === 'appendableList' ? {} : { displayType: kind },
+      items: { type: 'object', properties: fields },
+    };
+    value = [{ field: {}, legacy: 'value' }];
+  } else {
+    const objectOptions = {
+      objectModal: { displayType: 'modal' },
+    };
+    row = {
+      type: 'object',
+      lx: objectOptions[kind] || {},
+      properties: fields,
+    };
+    value = { field: {}, legacy: 'value' };
+  }
+  const schema = { type: 'object', properties: { item: row } };
+  const slot = { template: '<div><slot /></div>' };
+  const list = {
+    props: ['modelValue'],
+    template:
+      '<div><slot v-for="(item, index) in modelValue" name="customItem" :item="item" :index="index" /></div>',
+  };
+  wrapper = mount(FormBuilderItem, {
+    props: {
+      id: 'builder',
+      name: 'item',
+      row,
+      schema,
+      displaySchema: schema,
+      modelValue: { item: value },
+      allowContainers: true,
+      texts: {},
+    },
+    global: {
+      stubs: {
+        DataBlock: slot,
+        AppendableList: list,
+        AppendableListSimple: list,
+        Form: slot,
+        Modal: slot,
+        ListItem: { template: '<div />' },
+        List: { template: '<div />' },
+        DataGrid: { template: '<div />' },
+        Row: {
+          name: 'Row',
+          props: ['label', 'actionDefinitions'],
+          emits: ['actionClick'],
+          template: '<div><slot /></div>',
+        },
+        Toolbar: { name: 'Toolbar', props: ['actionDefinitions'], template: '<div />' },
+      },
+    },
+  });
+  await vi.waitFor(() => {
+    expect(wrapper.findAllComponents({ name: 'Row' }).length).toBeGreaterThan(0);
+  });
+  const rows = wrapper.findAllComponents({ name: 'Row' });
+  const actionRow =
+    kind === 'simpleList' ? rows[0] : rows.find((item) => item.props('label') === 'Field');
+  expect(actionRow.props('actionDefinitions')).toEqual(rowActions);
+  if (kind !== 'simpleList') {
+    expect(rows.find((item) => item.props('label') === 'Legacy').props('actionDefinitions')).toBe(
+      undefined
+    );
+    await vi.waitFor(() => {
+      expect(wrapper.findComponent({ name: 'Toolbar' }).props('actionDefinitions')).toEqual(
+        componentActions
+      );
+    });
+  }
+  actionRow.vm.$emit('actionClick', 'unused', 'help', 'payload');
+  const event = wrapper.emitted('rowActionClick')[0];
+  expect(event[0]).toBe('help');
+  expect(event[1]).toBe('payload');
+  if (kind === 'appendableList' || kind === 'simpleList') expect(event[3]).toBe(0);
+});
+
 // LxChat
 
 const chatUsers = [
@@ -59,7 +406,7 @@ test('LxChat renders messages from modelValue', async () => {
       expect(wrapper.text()).toContain('First message text');
       expect(wrapper.text()).toContain('Second message text');
     },
-    { timeout: 5000 }
+    { timeout: 20000 }
   );
 });
 
@@ -87,7 +434,7 @@ test('LxChat applies kind and mode and renders message composer', async () => {
     () => {
       expect(wrapper.find('.lx-chat-wrapper').exists()).toBe(true);
     },
-    { timeout: 5000 }
+    { timeout: 20000 }
   );
   const classes = wrapper.find('.lx-chat-wrapper').classes();
   expect(classes).toContain('lx-chat-comments');

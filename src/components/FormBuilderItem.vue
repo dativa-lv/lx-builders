@@ -2,14 +2,13 @@
 import { computed, ref } from 'vue';
 import {
   LxRow,
+  LxStack,
   LxTextInput,
   LxTextArea,
   LxToggle,
   LxValuePicker,
   LxDateTimePicker,
   LxPlaceholder,
-  LxAppendableList,
-  LxDataBlock,
   LxForm,
   LxList,
   LxModal,
@@ -42,7 +41,6 @@ import {
   LxChat,
   LxInfoBox,
   lxDevUtils,
-  LxStack,
   LxCard,
   LxEmptyState,
   LxErrorPage,
@@ -51,10 +49,15 @@ import {
   LxAppendableListSimple,
   lxGeneralUtils,
   lxFormatUtils,
+  LxRadioButton,
+  LxConfirmButton,
 } from '@dativa-lv/lx-ui';
 import useLx from '@/hooks/useLx';
 import LxFormBuilderListItem from '@/components/FormBuilderListItem.vue';
 import { selectRowComponent } from '@/utils/componentSelectUtils';
+import { getStackProps } from '@/utils/builderUtils';
+import LxViewBuilderContainer from '@/components/ViewBuilderContainer.vue';
+import LxBuilderDisplayLayout from '@/components/BuilderDisplayLayout.vue';
 
 const props = defineProps({
   id: { type: String, default: null },
@@ -67,6 +70,9 @@ const props = defineProps({
   vv: { type: Object, default: null },
   orderedObject: { type: Object, default: () => {} },
   parentName: { type: String, default: null },
+  allowContainers: { type: Boolean, default: false },
+  stackDepth: { type: Number, default: 0 },
+  containerDepth: { type: Number, default: 0 },
   validations: { type: Object, default: null },
   texts: { type: Object, default: () => {} },
   builderOptions: {
@@ -111,9 +117,12 @@ function stringNumberMask(mask, type) {
 }
 
 function componentSelect(row, name, log = false) {
+  const excludedDisplayTypes = [];
+  if (!props.allowContainers || props.stackDepth >= 2) excludedDisplayTypes.push('stack');
+  if (!props.allowContainers || props.containerDepth >= 1) excludedDisplayTypes.push('loaderView');
   return selectRowComponent(row, {
     value: model.value?.[name],
-    excludedDisplayTypes: ['stack'],
+    excludedDisplayTypes,
     onUnrendered: () => {
       if (name && log)
         lxDevUtils.log(
@@ -126,6 +135,7 @@ function componentSelect(row, name, log = false) {
 }
 
 const selectedComponent = computed(() => componentSelect(props.row, props.name, true));
+const containerComponents = ['loaderView', 'dataBlock', 'appendableList'];
 
 function rowActionClicked(action, value, schemaName, index) {
   emits(
@@ -175,11 +185,6 @@ function openObjectModal(name, rawName) {
   modalRefs.value[name].open();
 }
 
-function appendableListRequiredRow(requiredValue, row) {
-  const find = requiredValue?.find((x) => x === row);
-  if (!find) return null;
-  return true;
-}
 function deleteArrayObject(action, value, name, actionDefinitions = undefined) {
   if (actionDefinitions && actionDefinitions?.length > 0) {
     componentEmit(action, name, value);
@@ -336,16 +341,51 @@ function getDataGridScrollable(displaySchema, name) {
     : null;
 }
 
+const searchString = ref('');
+
+function updateSearchString(value, name) {
+  searchString.value = value;
+  componentEmit('update:searchString', name, value);
+}
+
+// A null builderOptions value disables constructor metadata for the whole subtree.
 const builderNameComputed = computed(() => {
+  if (props.builderOptions === null && props.parentName) return `${props.parentName}.${props.name}`;
   if (props.builderOptions?.schemaPath) return `${props.builderOptions?.schemaPath}.${props.name}`;
   return props.name;
 });
 
-const builderOptions = computed(() => ({
-  componentStack: props.builderOptions?.componentStack,
-  schemaPath: builderNameComputed.value,
-  useRegistry: props.builderOptions?.useRegistry,
-}));
+const builderOptions = computed(() =>
+  props.builderOptions === null
+    ? undefined
+    : {
+        componentStack: props.builderOptions?.componentStack,
+        schemaPath: builderNameComputed.value,
+        useRegistry: props.builderOptions?.useRegistry,
+      }
+);
+
+const stackChildOptions = computed(() =>
+  props.builderOptions === null
+    ? null
+    : {
+        ...builderOptions.value,
+        componentStack: [
+          ...(builderOptions.value.componentStack || []),
+          { id: `${props.id}-${props.name}`, name: 'LxStack' },
+        ],
+      }
+);
+
+function resolveObjectModel(modelVal, mainAttribute) {
+  if (typeof modelVal === 'string' && modelVal) {
+    return modelVal;
+  }
+  if (typeof modelVal === 'object' && modelVal && mainAttribute in modelVal) {
+    return modelVal[mainAttribute];
+  }
+  return null;
+}
 
 // Model path of the list, used to resolve custom item `lx.modelPath`
 // (builderNameComputed contains 'null'/'undefined' when the parent builder has no schemaPath)
@@ -357,9 +397,64 @@ const listModelPath = computed(() =>
 );
 </script>
 <template>
+  <LxStack
+    v-if="selectedComponent === 'stack'"
+    :id="`${id}-${name}`"
+    v-bind="getStackProps(row?.lx)"
+    :builderOptions="builderOptions"
+  >
+    <template v-for="(item, itemName) in row.properties" :key="itemName">
+      <FormBuilderItem
+        v-if="model[name]"
+        :id="`${id}-${name}`"
+        v-model="model[name]"
+        :schema="row"
+        :displaySchema="row"
+        :orderedObject="row.properties"
+        :row="item"
+        :name="itemName"
+        :parentName="parentName ? `${parentName}.${name}` : name"
+        :readOnly="isReadOnly(row)"
+        :vv="vv"
+        :validations="validations?.[name]"
+        :texts="texts"
+        :builderOptions="stackChildOptions"
+        :stackDepth="stackDepth + 1"
+        :containerDepth="containerDepth"
+        :allowContainers="allowContainers"
+        @rowActionClick="(a, b, c, d) => emits('rowActionClick', a, b, c, d)"
+        @emit="(a, b, c, d) => emits('emit', a, b, c, d)"
+        @filterBuilderFilter="emits('filterBuilderFilter')"
+      />
+    </template>
+  </LxStack>
+  <LxViewBuilderContainer
+    v-else-if="containerComponents.includes(selectedComponent)"
+    :id="`${id}-${name}`"
+    v-model="model[name]"
+    :component="selectedComponent"
+    :row="row"
+    :path="parentName ? `${parentName}.${name}` : name"
+    :readOnly="isReadOnly(row)"
+    :vv="vv"
+    :texts="texts"
+    :validations="validations?.[name]"
+    :allowContainers="
+      allowContainers &&
+      !(
+        selectedComponent === 'dataBlock' &&
+        ['stack', 'expander', 'loaderView'].includes(row?.lx?.displayType)
+      )
+    "
+    :containerDepth="containerDepth"
+    :stackDepth="0"
+    @rowActionClick="(a, b, c, d) => emits('rowActionClick', a, b, c, d)"
+    @emit="(a, b, c, d) => emits('emit', a, b, c, d)"
+    @filterBuilderFilter="emits('filterBuilderFilter')"
+  />
   <!-- TODO: if type number / decimal / integer then conferToString - false -->
   <LxTextInput
-    v-if="selectedComponent === 'textInputDefault'"
+    v-else-if="selectedComponent === 'textInputDefault'"
     :id="`${id}-${name}`"
     :mask="
       stringNumberMask(
@@ -540,354 +635,37 @@ const listModelPath = computed(() =>
     :groupId="displaySchema?.properties[name]?.lx?.groupId"
     :standalone="displaySchema?.properties[name]?.lx?.standalone"
     :searchString="displaySchema?.properties[name]?.lx?.searchString"
+    @update:searchString="(value) => updateSearchString(value, name)"
   >
     <template
       #customItem="item"
       v-if="displaySchema?.properties[name]?.lx?.hasCustomItems === 'default'"
     >
       <LxStack
-        :orientation="displaySchema?.properties[name]?.lx?.stack?.orientation"
-        :kind="displaySchema?.properties[name]?.lx?.stack?.kind"
+        v-bind="getStackProps(displaySchema?.properties[name]?.lx?.stack)"
         :mode="displaySchema?.properties[name]?.lx?.stack?.mode || 'grid'"
-        :horizontal-alignment="displaySchema?.properties[name]?.lx?.stack?.horizontalAlignment"
-        :vertical-alignment="displaySchema?.properties[name]?.lx?.stack?.verticalAlignment"
-        :horizontal-config="displaySchema?.properties[name]?.lx?.stack?.horizontalConfig"
-        :vertical-config="displaySchema?.properties[name]?.lx?.stack?.verticalConfig"
       >
-        <template
-          v-for="(itemValue, itemName) in displaySchema?.properties[name]?.lx?.customItems
-            ?.properties"
-          :key="itemName"
-        >
-          <LxFormBuilderListItem
-            :itemValue="itemValue"
-            :itemName="itemName"
-            :item="item"
-            :useStyles="true"
-          />
-        </template>
+        <LxBuilderDisplayLayout
+          :properties="displaySchema?.properties[name]?.lx?.customItems?.properties"
+          :item="item"
+          :nested="false"
+          :useStyles="true"
+          :searchString="searchString"
+        />
       </LxStack>
     </template>
     <template
       #customItem="item"
       v-else-if="displaySchema?.properties[name]?.lx?.hasCustomItems === 'nested'"
     >
-      <template
-        v-for="(itemValue, itemName) in displaySchema?.properties[name]?.lx?.customItems
-          ?.properties"
-        :key="itemName"
-      >
-        <LxStack
-          v-if="itemValue?.lx?.displayType === 'stack'"
-          :orientation="itemValue?.lx?.orientation"
-          :kind="itemValue?.lx?.kind"
-          :mode="itemValue?.lx?.mode"
-          :horizontal-alignment="itemValue?.lx?.horizontalAlignment"
-          :vertical-alignment="itemValue?.lx?.verticalAlignment"
-          :horizontal-config="itemValue?.lx?.horizontalConfig"
-          :vertical-config="itemValue?.lx?.verticalConfig"
-        >
-          <template
-            v-for="(nestedItemValue, nestedItemName) in itemValue?.properties"
-            :key="nestedItemName"
-          >
-            <LxStack
-              v-if="nestedItemValue?.lx?.displayType === 'stack'"
-              :orientation="nestedItemValue?.lx?.orientation"
-              :kind="nestedItemValue?.lx?.kind"
-              :mode="nestedItemValue?.lx?.mode"
-              :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-              :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-              :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-              :vertical-config="nestedItemValue?.lx?.verticalConfig"
-            >
-              <template
-                v-for="(innerNestedItemValue, innerNestedItemName) in nestedItemValue?.properties"
-                :key="innerNestedItemName"
-              >
-                <LxFormBuilderListItem
-                  :itemValue="innerNestedItemValue"
-                  :itemName="innerNestedItemName"
-                  :item="item?.[itemName]?.[nestedItemName]"
-                />
-              </template>
-            </LxStack>
-            <LxFormBuilderListItem
-              v-else
-              :itemValue="nestedItemValue"
-              :itemName="nestedItemName"
-              :item="item?.[itemName]"
-            />
-          </template>
-        </LxStack>
-        <LxFormBuilderListItem :itemValue="itemValue" :itemName="itemName" :item="item" v-else />
-      </template>
+      <LxBuilderDisplayLayout
+        :properties="displaySchema?.properties[name]?.lx?.customItems?.properties"
+        :item="item"
+        :searchString="searchString"
+      />
     </template>
   </LxValuePicker>
-  <LxDataBlock
-    v-else-if="selectedComponent === 'dataBlock'"
-    :expandable="true"
-    :size="displaySchema?.properties[name]?.lx?.size"
-    :icon="displaySchema?.properties[name]?.lx?.icon"
-    :icon-set="displaySchema?.properties[name]?.lx?.iconSet"
-    :name="
-      model?.[name]?.[displaySchema?.properties?.[name]?.lx?.nameAttribute] || model?.[name]?.name
-    "
-    :description="
-      model?.[name]?.[displaySchema?.properties?.[name]?.lx?.descriptionAttribute] ||
-      model?.[name]?.description
-    "
-    :uppercase="displaySchema?.properties[name]?.lx?.uppercase"
-    :disabled="displaySchema?.properties[name]?.lx?.disabled"
-    :loading="displaySchema?.properties[name]?.lx?.loading"
-    :busy="displaySchema?.properties[name]?.lx?.busy"
-    :actionDefinitions="displaySchema?.properties[name]?.lx?.actionDefinitions"
-    :texts="displaySchema?.properties[name]?.lx?.texts"
-    class="form-builder-data-block"
-    @actionClick="(a, b) => componentEmit('actionClick', name, a, b)"
-  >
-    <LxForm
-      :showHeader="false"
-      :showFooter="false"
-      :column-count="displaySchema?.properties[name]?.lx?.formColumnCount"
-      kind="stripped"
-    >
-      <template
-        v-for="(item, itemName) in displaySchema?.properties[name]?.properties"
-        :key="itemName"
-      >
-        <LxPlaceholder v-if="componentSelect(item, itemName) === 'lxPlaceholder'" />
-        <LxRow
-          v-else
-          :label="item?.title || itemName"
-          :rowSpan="item?.lx?.rowSpan"
-          :columnSpan="item?.lx?.columnSpan"
-          :hideLabel="item?.lx?.hideLabel"
-          :orientation="item?.lx?.rowOrientation"
-          :inputId="item?.lx?.inputId"
-          :actionDefinitions="item?.lx?.rowActionDefinitions ?? item?.lx?.actionDefinitions"
-          :actionGroupDefinitions="item?.lx?.rowActionGroupDefinitions"
-          @actionClick="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
-        >
-          <LxTextInput
-            v-if="componentSelect(item, itemName) === 'textInputDefault'"
-            :mask="stringNumberMask(item?.lx?.mask, item?.type)"
-            :maxlength="item?.maxLength"
-            :kind="item?.lx?.kind"
-            :tooltip="item?.lx?.tooltip"
-            :scale="item?.lx?.scale"
-            :disabled="item?.lx?.disabled"
-            :uppercase="item?.lx?.uppercase"
-            :convert-to-string="item?.lx?.convertToString"
-            :placeholder="examplesValue(item)"
-            :signed="item?.lx?.signed"
-            :readOnly="isReadOnly(item)"
-            :custom-mask-value="item?.lx?.customMaskValue"
-            :autocomplete="item?.lx?.autocomplete"
-            :options="item?.lx?.options"
-            :helperText="item?.lx?.helperText"
-            :helperTextKind="item?.lx?.helperTextKind"
-            :texts="item?.lx?.texts"
-            v-model="model[name][itemName]"
-            :required="item?.lx?.required"
-            :labelId="item?.lx?.labelId"
-          />
-          <LxTextArea
-            v-if="componentSelect(item, itemName) === 'textArea'"
-            :maxlength="item?.maxLength"
-            :placeholder="examplesValue(item)"
-            :rows="item?.lx?.rows"
-            :dynamic-height="item?.lx?.dynamicHeight"
-            :disabled="item?.lx?.disabled"
-            :tooltip="item?.lx?.tooltip"
-            :readOnly="isReadOnly(item)"
-            :helperText="item?.lx?.helperText"
-            :helperTextKind="item?.lx?.helperTextKind"
-            :texts="item?.lx?.texts"
-            v-model="model[name][itemName]"
-            :required="item?.lx?.required"
-            :labelId="item?.lx?.labelId"
-          />
-          <LxTextInput
-            v-else-if="componentSelect(item, itemName) === 'textInputInteger'"
-            mask="integer"
-            :maxlength="item?.maxLength"
-            :kind="item?.lx?.kind"
-            :tooltip="item?.lx?.tooltip"
-            :scale="item?.lx?.scale"
-            :disabled="item?.lx?.disabled"
-            :uppercase="item?.lx?.uppercase"
-            :convert-to-string="item?.lx?.convertToString"
-            :placeholder="examplesValue(item)"
-            :signed="item?.lx?.signed"
-            :readOnly="isReadOnly(item)"
-            :helperText="item?.lx?.helperText"
-            :helperTextKind="item?.lx?.helperTextKind"
-            :texts="item?.lx?.texts"
-            v-model="model[name][itemName]"
-            :required="item?.lx?.required"
-            :labelId="item?.lx?.labelId"
-            :autocomplete="item?.lx?.autocomplete"
-            :customMaskValue="item?.lx?.customMaskValue"
-            :options="item?.lx?.options"
-          />
-          <LxToggle
-            v-else-if="componentSelect(item, itemName) === 'toggle'"
-            :size="item?.lx?.size"
-            :disabled="item?.lx?.disabled"
-            :tooltip="item?.lx?.tooltip"
-            :helperText="item?.lx?.helperText"
-            :helperTextKind="item?.lx?.helperTextKind"
-            :readOnly="isReadOnly(item)"
-            :texts="item?.lx?.texts"
-            v-model="model[name][itemName]"
-            :label="item?.lx?.label"
-            :role="item?.lx?.role"
-            :required="item?.lx?.required"
-            :labelId="item?.lx?.labelId"
-          />
-          <LxDateTimePicker
-            v-else-if="componentSelect(item, itemName) === 'dateTimePicker'"
-            :kind="item?.format"
-            :placeholder="examplesValue(item)"
-            :tooltip="item?.lx?.tooltip"
-            :min-date="item?.lx?.minDate"
-            :max-date="item?.lx?.maxDate"
-            :disabled="item?.lx?.disabled"
-            :time-adjust="item?.lx?.timeAdjust"
-            :clear-if-not-exact="item?.lx?.clearIfNotExact"
-            :locale="item?.lx?.locale"
-            :special-dates="item?.lx?.specialDates"
-            :dictionary="item?.lx?.dictionary"
-            :variant="item?.lx?.variant"
-            :cadenceOfMinutes="item?.lx?.cadenceOfMinutes"
-            :cadenceOfSeconds="item?.lx?.cadenceOfSeconds"
-            :helperText="item?.lx?.helperText"
-            :helperTextKind="item?.lx?.helperTextKind"
-            :texts="item?.lx?.texts"
-            :readOnly="isReadOnly(item)"
-            v-model="model[name][itemName]"
-            :required="item?.lx?.required"
-            :labelId="item?.lx?.labelId"
-          />
-          <LxValuePicker
-            v-else-if="componentSelect(item, itemName) === 'valuePicker'"
-            :selectionKind="item?.type === 'array' ? 'multiple' : 'single'"
-            :items="item?.lx?.items || enumToObject(item)"
-            :id-attribute="item?.lx?.idAttribute"
-            :name-attribute="item?.lx?.nameAttribute"
-            :icon-attribute="item?.lx?.iconAttribute"
-            :icon-set-attribute="item?.lx?.iconSetAttribute"
-            :category-attribute="item?.lx?.categoryAttribute"
-            :description-attribute="item?.lx?.descriptionAttribute"
-            :variant="getCustomVariant(item)"
-            :has-search="item?.lx?.hasSearch"
-            :always-as-array="item?.lx?.alwaysAsArray"
-            :nullable="item?.lx?.nullable"
-            :tooltip="item?.lx?.tooltip"
-            :texts="item?.lx?.texts"
-            :placeholder="examplesValue(item)"
-            :disabled="item?.lx?.disabled"
-            :search-attributes="item?.lx?.searchAttributes"
-            :has-select-all="item?.lx?.hasSelectAll"
-            :read-only-render-type="item?.lx?.readOnlyRenderType"
-            :stickyToolbar="item?.lx?.stickyToolbar"
-            :helperText="item?.lx?.helperText"
-            :helperTextKind="item?.lx?.helperTextKind"
-            :readOnly="isReadOnly(item)"
-            v-model="model[name][itemName]"
-            :required="item?.lx?.required"
-            :labelId="item?.lx?.labelId"
-            :groupId="item?.lx?.groupId"
-            :standalone="item?.lx?.standalone"
-            :searchString="item?.lx?.searchString"
-          >
-            <template #customItem="customItem" v-if="item?.lx?.hasCustomItems === 'default'">
-              <LxStack
-                :orientation="item?.lx?.stack?.orientation"
-                :kind="item?.lx?.stack?.kind"
-                :mode="item?.lx?.stack?.mode || 'grid'"
-                :horizontal-alignment="item?.lx?.stack?.horizontalAlignment"
-                :vertical-alignment="item?.lx?.stack?.verticalAlignment"
-                :horizontal-config="item?.lx?.stack?.horizontalConfig"
-                :vertical-config="item?.lx?.stack?.verticalConfig"
-              >
-                <template
-                  v-for="(stackItemValue, stackItemName) in item?.lx?.customItems?.properties"
-                  :key="stackItemName"
-                >
-                  <LxFormBuilderListItem
-                    :itemValue="stackItemValue"
-                    :itemName="stackItemName"
-                    :item="customItem"
-                    :useStyles="true"
-                  />
-                </template>
-              </LxStack>
-            </template>
-            <template #customItem="customItem" v-else-if="item?.lx?.hasCustomItems === 'nested'">
-              <template
-                v-for="(stackItemValue, stackItemName) in item?.lx?.customItems?.properties"
-                :key="stackItemName"
-              >
-                <LxStack
-                  v-if="stackItemValue?.lx?.displayType === 'stack'"
-                  :orientation="stackItemValue?.lx?.orientation"
-                  :kind="stackItemValue?.lx?.kind"
-                  :mode="stackItemValue?.lx?.mode"
-                  :horizontal-alignment="stackItemValue?.lx?.horizontalAlignment"
-                  :vertical-alignment="stackItemValue?.lx?.verticalAlignment"
-                  :horizontal-config="stackItemValue?.lx?.horizontalConfig"
-                  :vertical-config="stackItemValue?.lx?.verticalConfig"
-                >
-                  <template
-                    v-for="(nestedItemValue, nestedItemName) in stackItemValue?.properties"
-                    :key="nestedItemName"
-                  >
-                    <LxStack
-                      v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                      :orientation="nestedItemValue?.lx?.orientation"
-                      :kind="nestedItemValue?.lx?.kind"
-                      :mode="nestedItemValue?.lx?.mode"
-                      :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                      :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                      :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                      :vertical-config="nestedItemValue?.lx?.verticalConfig"
-                    >
-                      <template
-                        v-for="(
-                          innerNestedItemValue, innerNestedItemName
-                        ) in nestedItemValue?.properties"
-                        :key="innerNestedItemName"
-                      >
-                        <LxFormBuilderListItem
-                          :itemValue="innerNestedItemValue"
-                          :itemName="innerNestedItemName"
-                          :item="customItem?.[itemName]?.[nestedItemName]"
-                        />
-                      </template>
-                    </LxStack>
-                    <LxFormBuilderListItem
-                      v-else
-                      :itemValue="nestedItemValue"
-                      :itemName="nestedItemName"
-                      :item="customItem?.[itemName]"
-                    />
-                  </template>
-                </LxStack>
-                <LxFormBuilderListItem
-                  :itemValue="stackItemValue"
-                  :itemName="stackItemName"
-                  :item="customItem"
-                  v-else
-                />
-              </template>
-            </template>
-          </LxValuePicker>
-        </LxRow>
-      </template>
-    </LxForm>
-  </LxDataBlock>
+
   <div v-else-if="selectedComponent === 'objectButton' || selectedComponent === 'objectList'">
     <LxListItem
       v-if="selectedComponent === 'objectList'"
@@ -933,225 +711,25 @@ const listModelPath = computed(() =>
             :hideLabel="item?.lx?.hideLabel"
             :orientation="item?.lx?.rowOrientation"
             :inputId="item?.lx?.inputId"
-            :actionDefinitions="item?.lx?.rowActionDefinitions ?? item?.lx?.actionDefinitions"
+            :actionDefinitions="item?.lx?.rowActionDefinitions"
             :actionGroupDefinitions="item?.lx?.rowActionGroupDefinitions"
             @actionClick="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
           >
-            <LxTextInput
-              v-if="componentSelect(item, itemName) === 'textInputDefault'"
-              :mask="stringNumberMask(item?.lx?.mask, item?.type)"
-              :maxlength="item?.maxLength"
-              :kind="item?.lx?.kind"
-              :tooltip="item?.lx?.tooltip"
-              :scale="item?.lx?.scale"
-              :disabled="item?.lx?.disabled"
-              :uppercase="item?.lx?.uppercase"
-              :convert-to-string="item?.lx?.convertToString"
-              :placeholder="examplesValue(item)"
-              :signed="item?.lx?.signed"
-              :readOnly="isReadOnly(item)"
-              :custom-mask-value="item?.lx?.customMaskValue"
-              :autocomplete="item?.lx?.autocomplete"
-              :options="item?.lx?.options"
-              :helperText="item?.lx?.helperText"
-              :helperTextKind="item?.lx?.helperTextKind"
-              v-model="model[name][itemName]"
-              :required="item?.lx?.required"
-              :labelId="item?.lx?.labelId"
-              :texts="item?.lx?.texts"
+            <FormBuilderItem
+              :id="`${id}-${name}`"
+              :modelValue="model[name]"
+              :displaySchema="displaySchema?.properties[name]"
+              :row="item"
+              :name="itemName"
+              :readOnly="readOnly"
+              :vv="vv"
+              :parentName="parentName ? `${parentName}.${name}` : name"
+              :texts="texts"
+              :builderOptions="null"
+              @rowActionClick="(a, b, c, d) => emits('rowActionClick', a, b, c, d)"
+              @emit="(a, b, c, d) => emits('emit', a, b, c, d)"
+              @filterBuilderFilter="emits('filterBuilderFilter')"
             />
-            <LxTextArea
-              v-if="componentSelect(item, itemName) === 'textArea'"
-              :maxlength="item?.maxLength"
-              :placeholder="examplesValue(item)"
-              :rows="item?.lx?.rows"
-              :dynamic-height="item?.lx?.dynamicHeight"
-              :disabled="item?.lx?.disabled"
-              :tooltip="item?.lx?.tooltip"
-              :helperText="item?.lx?.helperText"
-              :helperTextKind="item?.lx?.helperTextKind"
-              :texts="item?.lx?.texts"
-              :readOnly="isReadOnly(item)"
-              v-model="model[name][itemName]"
-              :required="item?.lx?.required"
-              :labelId="item?.lx?.labelId"
-            />
-            <LxTextInput
-              v-else-if="componentSelect(item, itemName) === 'textInputInteger'"
-              mask="integer"
-              :maxlength="item?.maxLength"
-              :kind="item?.lx?.kind"
-              :tooltip="item?.lx?.tooltip"
-              :scale="item?.lx?.scale"
-              :disabled="item?.lx?.disabled"
-              :uppercase="item?.lx?.uppercase"
-              :convert-to-string="item?.lx?.convertToString"
-              :placeholder="examplesValue(item)"
-              :signed="item?.lx?.signed"
-              :readOnly="isReadOnly(item)"
-              :helperText="item?.lx?.helperText"
-              :helperTextKind="item?.lx?.helperTextKind"
-              v-model="model[name][itemName]"
-              :required="item?.lx?.required"
-              :labelId="item?.lx?.labelId"
-              :autocomplete="item?.lx?.autocomplete"
-              :customMaskValue="item?.lx?.customMaskValue"
-              :options="item?.lx?.options"
-              :texts="item?.lx?.texts"
-            />
-            <LxToggle
-              v-else-if="componentSelect(item, itemName) === 'toggle'"
-              :size="item?.lx?.size"
-              :disabled="item?.lx?.disabled"
-              :tooltip="item?.lx?.tooltip"
-              :helperText="item?.lx?.helperText"
-              :helperTextKind="item?.lx?.helperTextKind"
-              :readOnly="isReadOnly(item)"
-              v-model="model[name][itemName]"
-              :label="item?.lx?.label"
-              :role="item?.lx?.role"
-              :required="item?.lx?.required"
-              :labelId="item?.lx?.labelId"
-              :texts="item?.lx?.texts"
-            />
-            <LxDateTimePicker
-              v-else-if="componentSelect(item, itemName) === 'dateTimePicker'"
-              :kind="item?.format"
-              :placeholder="examplesValue(item)"
-              :tooltip="item?.lx?.tooltip"
-              :min-date="item?.lx?.minDate"
-              :max-date="item?.lx?.maxDate"
-              :disabled="item?.lx?.disabled"
-              :time-adjust="item?.lx?.timeAdjust"
-              :clear-if-not-exact="item?.lx?.clearIfNotExact"
-              :locale="item?.lx?.locale"
-              :special-dates="item?.lx?.specialDates"
-              :dictionary="item?.lx?.dictionary"
-              :variant="item?.lx?.variant"
-              :cadenceOfMinutes="item?.lx?.cadenceOfMinutes"
-              :cadenceOfSeconds="item?.lx?.cadenceOfSeconds"
-              :helperText="item?.lx?.helperText"
-              :helperTextKind="item?.lx?.helperTextKind"
-              :texts="item?.lx?.texts"
-              :readOnly="isReadOnly(item)"
-              v-model="model[name][itemName]"
-              :required="item?.lx?.required"
-              :labelId="item?.lx?.labelId"
-            />
-            <LxValuePicker
-              v-else-if="componentSelect(item, itemName) === 'valuePicker'"
-              :selectionKind="item?.type === 'array' ? 'multiple' : 'single'"
-              :items="item?.lx?.items || enumToObject(item)"
-              :id-attribute="item?.lx?.idAttribute"
-              :name-attribute="item?.lx?.nameAttribute"
-              :icon-attribute="item?.lx?.iconAttribute"
-              :icon-set-attribute="item?.lx?.iconSetAttribute"
-              :category-attribute="item?.lx?.categoryAttribute"
-              :description-attribute="item?.lx?.descriptionAttribute"
-              :variant="getCustomVariant(item)"
-              :has-search="item?.lx?.hasSearch"
-              :always-as-array="item?.lx?.alwaysAsArray"
-              :nullable="item?.lx?.nullable"
-              :tooltip="item?.lx?.tooltip"
-              :texts="item?.lx?.texts"
-              :placeholder="examplesValue(item)"
-              :disabled="item?.lx?.disabled"
-              :readOnly="isReadOnly(item)"
-              :search-attributes="item?.lx?.searchAttributes"
-              :has-select-all="item?.lx?.hasSelectAll"
-              :read-only-render-type="item?.lx?.readOnlyRenderType"
-              :stickyToolbar="item?.lx?.stickyToolbar"
-              :helperText="item?.lx?.helperText"
-              :helperTextKind="item?.lx?.helperTextKind"
-              v-model="model[name][itemName]"
-              :required="item?.lx?.required"
-              :labelId="item?.lx?.labelId"
-              :groupId="item?.lx?.groupId"
-              :standalone="item?.lx?.standalone"
-              :searchString="item?.lx?.searchString"
-            >
-              <template #customItem="customItem" v-if="item?.lx?.hasCustomItems === 'default'">
-                <LxStack
-                  :orientation="item?.lx?.stack?.orientation"
-                  :kind="item?.lx?.stack?.kind"
-                  :mode="item?.lx?.stack?.mode || 'grid'"
-                  :horizontal-alignment="item?.lx?.stack?.horizontalAlignment"
-                  :vertical-alignment="item?.lx?.stack?.verticalAlignment"
-                  :horizontal-config="item?.lx?.stack?.horizontalConfig"
-                  :vertical-config="item?.lx?.stack?.verticalConfig"
-                >
-                  <template
-                    v-for="(stackItemValue, stackItemName) in item?.lx?.customItems?.properties"
-                    :key="stackItemName"
-                  >
-                    <LxFormBuilderListItem
-                      :itemValue="stackItemValue"
-                      :itemName="stackItemName"
-                      :item="customItem"
-                      :useStyles="true"
-                    />
-                  </template>
-                </LxStack>
-              </template>
-              <template #customItem="customItem" v-else-if="item?.lx?.hasCustomItems === 'nested'">
-                <template
-                  v-for="(stackItemValue, stackItemName) in item?.lx?.customItems?.properties"
-                  :key="stackItemName"
-                >
-                  <LxStack
-                    v-if="stackItemValue?.lx?.displayType === 'stack'"
-                    :orientation="stackItemValue?.lx?.orientation"
-                    :kind="stackItemValue?.lx?.kind"
-                    :mode="stackItemValue?.lx?.mode"
-                    :horizontal-alignment="stackItemValue?.lx?.horizontalAlignment"
-                    :vertical-alignment="stackItemValue?.lx?.verticalAlignment"
-                    :horizontal-config="stackItemValue?.lx?.horizontalConfig"
-                    :vertical-config="stackItemValue?.lx?.verticalConfig"
-                  >
-                    <template
-                      v-for="(nestedItemValue, nestedItemName) in stackItemValue?.properties"
-                      :key="nestedItemName"
-                    >
-                      <LxStack
-                        v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                        :orientation="nestedItemValue?.lx?.orientation"
-                        :kind="nestedItemValue?.lx?.kind"
-                        :mode="nestedItemValue?.lx?.mode"
-                        :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                        :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                        :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                        :vertical-config="nestedItemValue?.lx?.verticalConfig"
-                      >
-                        <template
-                          v-for="(
-                            innerNestedItemValue, innerNestedItemName
-                          ) in nestedItemValue?.properties"
-                          :key="innerNestedItemName"
-                        >
-                          <LxFormBuilderListItem
-                            :itemValue="innerNestedItemValue"
-                            :itemName="innerNestedItemName"
-                            :item="customItem?.[itemName]?.[nestedItemName]"
-                          />
-                        </template>
-                      </LxStack>
-                      <LxFormBuilderListItem
-                        v-else
-                        :itemValue="nestedItemValue"
-                        :itemName="nestedItemName"
-                        :item="customItem?.[itemName]"
-                      />
-                    </template>
-                  </LxStack>
-                  <LxFormBuilderListItem
-                    :itemValue="stackItemValue"
-                    :itemName="stackItemName"
-                    :item="customItem"
-                    v-else
-                  />
-                </template>
-              </template>
-            </LxValuePicker>
           </LxRow>
         </template>
       </LxForm>
@@ -1163,7 +741,7 @@ const listModelPath = computed(() =>
     :items="model[name]"
     :actionDefinitions="
       displaySchema?.properties[name]?.lx?.actionDefinitions || [
-        { id: 'remove', title: texts?.deleteElement, icon: 'remove-item', destructive: true },
+        { id: 'remove', name: texts?.deleteElement, icon: 'remove-item', destructive: true },
       ]
     "
     :idAttribute="displaySchema?.properties[name]?.lx?.idAttribute"
@@ -1233,7 +811,7 @@ const listModelPath = computed(() =>
     @selectionChange="(selection) => componentEmit('selectionChange', name, selection)"
     @selectionActionClick="(a, b) => componentEmit('selectionActionClick', name, a, b)"
     @loadMore="() => componentEmit('loadMore', name)"
-    @update:searchString="(a) => componentEmit('update:searchString', name, a)"
+    @update:searchString="(a) => updateSearchString(a, name)"
     @update:itemsStates="(a) => componentEmit('update:itemsStates', name, a)"
     @search="(a) => componentEmit('search', name, a)"
   >
@@ -1242,149 +820,51 @@ const listModelPath = computed(() =>
       v-if="displaySchema?.properties[name]?.lx?.hasCustomItems === 'default'"
     >
       <LxStack
-        :orientation="displaySchema?.properties[name]?.lx?.stack?.orientation"
-        :kind="displaySchema?.properties[name]?.lx?.stack?.kind"
+        v-bind="getStackProps(displaySchema?.properties[name]?.lx?.stack)"
         :mode="displaySchema?.properties[name]?.lx?.stack?.mode || 'grid'"
-        :horizontal-alignment="displaySchema?.properties[name]?.lx?.stack?.horizontalAlignment"
-        :vertical-alignment="displaySchema?.properties[name]?.lx?.stack?.verticalAlignment"
-        :horizontal-config="displaySchema?.properties[name]?.lx?.stack?.horizontalConfig"
-        :vertical-config="displaySchema?.properties[name]?.lx?.stack?.verticalConfig"
-        :builderOptions="{
-          componentStack: props.builderOptions?.componentStack,
-          schemaPath: `${builderNameComputed}.stack`,
-          useRegistry: props.builderOptions?.useRegistry,
-        }"
+        :builderOptions="
+          props.builderOptions === null
+            ? undefined
+            : {
+                componentStack: props.builderOptions?.componentStack,
+                schemaPath: `${builderNameComputed}.stack`,
+                useRegistry: props.builderOptions?.useRegistry,
+              }
+        "
       >
-        <template
-          v-for="(itemValue, itemName) in displaySchema?.properties[name]?.items?.properties"
-          :key="itemName"
-        >
-          <LxFormBuilderListItem
-            :itemValue="itemValue"
-            :itemName="itemName"
-            :item="item"
-            :row="item"
-            :listPath="listModelPath"
-            :useStyles="true"
-          />
-        </template>
+        <LxBuilderDisplayLayout
+          :properties="displaySchema?.properties[name]?.items?.properties"
+          :item="item"
+          :row="item"
+          :listPath="listModelPath"
+          :nested="false"
+          :useStyles="true"
+          :searchString="searchString"
+        />
       </LxStack>
     </template>
     <template
       #customItem="item"
       v-else-if="displaySchema?.properties[name]?.lx?.hasCustomItems === 'nested'"
     >
-      <template
-        v-for="(itemValue, itemName) in displaySchema?.properties[name]?.items?.properties"
-        :key="itemName"
-      >
-        <LxStack
-          v-if="itemValue?.lx?.displayType === 'stack'"
-          :id="`${id}-${name}-${getListItemId(item, name)}-${itemName}`"
-          :orientation="itemValue?.lx?.orientation"
-          :kind="itemValue?.lx?.kind"
-          :mode="itemValue?.lx?.mode"
-          :horizontalAlignment="itemValue?.lx?.horizontalAlignment"
-          :verticalAlignment="itemValue?.lx?.verticalAlignment"
-          :horizontalConfig="itemValue?.lx?.horizontalConfig"
-          :verticalConfig="itemValue?.lx?.verticalConfig"
-          :builderOptions="{
-            componentStack: [{ id: `${id}-${name}`, name: 'LxList' }],
-            schemaPath: `${builderNameComputed}`,
-            useRegistry: props.builderOptions?.useRegistry,
-            customItemPath: `items.properties.${itemName}`,
-          }"
-        >
-          <template
-            v-for="(nestedItemValue, nestedItemName) in itemValue?.properties"
-            :key="nestedItemName"
-          >
-            <LxStack
-              v-if="nestedItemValue?.lx?.displayType === 'stack'"
-              :id="`${id}-${name}-${getListItemId(item, name)}-${itemName}-${nestedItemName}`"
-              :orientation="nestedItemValue?.lx?.orientation"
-              :kind="nestedItemValue?.lx?.kind"
-              :mode="nestedItemValue?.lx?.mode"
-              :horizontalAlignment="nestedItemValue?.lx?.horizontalAlignment"
-              :verticalAlignment="nestedItemValue?.lx?.verticalAlignment"
-              :horizontalConfig="nestedItemValue?.lx?.horizontalConfig"
-              :verticalConfig="nestedItemValue?.lx?.verticalConfig"
-              :builderOptions="{
-                componentStack: [
-                  { id: `${id}-${name}`, name: 'LxList' },
-                  { id: `${id}-${name}-${getListItemId(item, name)}-${itemName}`, name: 'LxStack' },
-                ],
+      <LxBuilderDisplayLayout
+        :id="`${id}-${name}-${getListItemId(item, name)}`"
+        :properties="displaySchema?.properties[name]?.items?.properties"
+        :item="item"
+        :row="item"
+        :listPath="listModelPath"
+        :searchString="searchString"
+        :builderOptions="
+          props.builderOptions === null
+            ? undefined
+            : {
+                componentStack: [{ id: `${id}-${name}`, name: 'LxList' }],
                 schemaPath: `${builderNameComputed}`,
                 useRegistry: props.builderOptions?.useRegistry,
-                customItemPath: `items.properties.${itemName}.properties.${nestedItemName}`,
-              }"
-            >
-              <template
-                v-for="(innerNestedItemValue, innerNestedItemName) in nestedItemValue?.properties"
-                :key="innerNestedItemName"
-              >
-                <LxFormBuilderListItem
-                  :itemValue="innerNestedItemValue"
-                  :itemName="innerNestedItemName"
-                  :item="item?.[itemName]?.[nestedItemName]"
-                  :row="item"
-                  :listPath="listModelPath"
-                  :builderOptions="{
-                    componentStack: [
-                      { id: `${id}-${name}`, name: 'LxList' },
-                      {
-                        id: `${id}-${name}-${getListItemId(item, name)}-${itemName}`,
-                        name: 'LxStack',
-                      },
-                      {
-                        id: `${id}-${name}-${getListItemId(
-                          item,
-                          name
-                        )}-${itemName}-${nestedItemName}`,
-                        name: 'LxStack',
-                      },
-                    ],
-                    schemaPath: `${builderNameComputed}`,
-                    useRegistry: props.builderOptions?.useRegistry,
-                    customItemPath: `items.properties.${itemName}.properties.${nestedItemName}.properties.${innerNestedItemName}`,
-                  }"
-                />
-              </template>
-            </LxStack>
-            <LxFormBuilderListItem
-              v-else
-              :itemValue="nestedItemValue"
-              :itemName="nestedItemName"
-              :item="item?.[itemName]"
-              :row="item"
-              :listPath="listModelPath"
-              :builderOptions="{
-                componentStack: [
-                  { id: `${id}-${name}`, name: 'LxList' },
-                  { id: `${id}-${name}-${getListItemId(item, name)}-${itemName}`, name: 'LxStack' },
-                ],
-                schemaPath: `${builderNameComputed}`,
-                useRegistry: props.builderOptions?.useRegistry,
-                customItemPath: `items.properties.${itemName}.properties.${nestedItemName}`,
-              }"
-            />
-          </template>
-        </LxStack>
-        <LxFormBuilderListItem
-          v-else
-          :itemValue="itemValue"
-          :itemName="itemName"
-          :item="item"
-          :row="item"
-          :listPath="listModelPath"
-          :builderOptions="{
-            componentStack: [{ id: `${id}-${name}`, name: 'LxList' }],
-            schemaPath: `${builderNameComputed}`,
-            useRegistry: props.builderOptions?.useRegistry,
-            customItemPath: `items.properties.${itemName}`,
-          }"
-        />
-      </template>
+                customItemPath: 'items.properties',
+              }
+        "
+      />
     </template>
   </LxList>
   <div v-else-if="selectedComponent === 'arrayListModal'">
@@ -1392,7 +872,7 @@ const listModelPath = computed(() =>
       :items="model[name]"
       :actionDefinitions="
         displaySchema?.properties[name]?.lx?.actionDefinitions || [
-          { id: 'remove', title: texts?.deleteElement, icon: 'remove-item', destructive: true },
+          { id: 'remove', name: texts?.deleteElement, icon: 'remove-item', destructive: true },
         ]
       "
       :idAttribute="displaySchema?.properties[name]?.lx?.idAttribute"
@@ -1466,7 +946,7 @@ const listModelPath = computed(() =>
       @selectionChange="(selection) => componentEmit('selectionChange', name, selection)"
       @selectionActionClick="(a, b) => componentEmit('selectionActionClick', name, a, b)"
       @loadMore="() => componentEmit('loadMore', name)"
-      @update:searchString="(a) => componentEmit('update:searchString', name, a)"
+      @update:searchString="(a) => updateSearchString(a, name)"
       @update:itemsStates="(a) => componentEmit('update:itemsStates', name, a)"
       @search="(a) => componentEmit('search', name, a)"
     >
@@ -1484,80 +964,27 @@ const listModelPath = computed(() =>
         v-if="displaySchema?.properties[name]?.lx?.hasCustomItems === 'default'"
       >
         <LxStack
-          :orientation="displaySchema?.properties[name]?.lx?.stack?.orientation"
-          :kind="displaySchema?.properties[name]?.lx?.stack?.kind"
+          v-bind="getStackProps(displaySchema?.properties[name]?.lx?.stack)"
           :mode="displaySchema?.properties[name]?.lx?.stack?.mode || 'grid'"
-          :horizontal-alignment="displaySchema?.properties[name]?.lx?.stack?.horizontalAlignment"
-          :vertical-alignment="displaySchema?.properties[name]?.lx?.stack?.verticalAlignment"
-          :horizontal-config="displaySchema?.properties[name]?.lx?.stack?.horizontalConfig"
-          :vertical-config="displaySchema?.properties[name]?.lx?.stack?.verticalConfig"
         >
-          <template
-            v-for="(itemValue, itemName) in displaySchema?.properties[name]?.items?.properties"
-            :key="itemName"
-          >
-            <LxFormBuilderListItem
-              :itemValue="itemValue"
-              :itemName="itemName"
-              :item="item"
-              :useStyles="true"
-            />
-          </template>
+          <LxBuilderDisplayLayout
+            :properties="displaySchema?.properties[name]?.items?.properties"
+            :item="item"
+            :nested="false"
+            :useStyles="true"
+            :searchString="searchString"
+          />
         </LxStack>
       </template>
       <template
         #customItem="item"
         v-else-if="displaySchema?.properties[name]?.lx?.hasCustomItems === 'nested'"
       >
-        <template
-          v-for="(itemValue, itemName) in displaySchema?.properties[name]?.items?.properties"
-          :key="itemName"
-        >
-          <LxStack
-            v-if="itemValue?.lx?.displayType === 'stack'"
-            :orientation="itemValue?.lx?.orientation"
-            :kind="itemValue?.lx?.kind"
-            :mode="itemValue?.lx?.mode"
-            :horizontal-alignment="itemValue?.lx?.horizontalAlignment"
-            :vertical-alignment="itemValue?.lx?.verticalAlignment"
-            :horizontal-config="itemValue?.lx?.horizontalConfig"
-            :vertical-config="itemValue?.lx?.verticalConfig"
-          >
-            <template
-              v-for="(nestedItemValue, nestedItemName) in itemValue?.properties"
-              :key="nestedItemName"
-            >
-              <LxStack
-                v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                :orientation="nestedItemValue?.lx?.orientation"
-                :kind="nestedItemValue?.lx?.kind"
-                :mode="nestedItemValue?.lx?.mode"
-                :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                :vertical-config="nestedItemValue?.lx?.verticalConfig"
-              >
-                <template
-                  v-for="(innerNestedItemValue, innerNestedItemName) in nestedItemValue?.properties"
-                  :key="innerNestedItemName"
-                >
-                  <LxFormBuilderListItem
-                    :itemValue="innerNestedItemValue"
-                    :itemName="innerNestedItemName"
-                    :item="item?.[itemName]?.[nestedItemName]"
-                  />
-                </template>
-              </LxStack>
-              <LxFormBuilderListItem
-                v-else
-                :itemValue="nestedItemValue"
-                :itemName="nestedItemName"
-                :item="item?.[itemName]"
-              />
-            </template>
-          </LxStack>
-          <LxFormBuilderListItem :itemValue="itemValue" :itemName="itemName" :item="item" v-else />
-        </template>
+        <LxBuilderDisplayLayout
+          :properties="displaySchema?.properties[name]?.items?.properties"
+          :item="item"
+          :searchString="searchString"
+        />
       </template>
     </LxList>
     <LxModal
@@ -1585,511 +1012,25 @@ const listModelPath = computed(() =>
             :hideLabel="itemValue?.lx?.hideLabel"
             :orientation="itemValue?.lx?.rowOrientation"
             :inputId="itemValue?.lx?.inputId"
-            :actionDefinitions="
-              itemValue?.lx?.rowActionDefinitions ?? itemValue?.lx?.actionDefinitions
-            "
+            :actionDefinitions="itemValue?.lx?.rowActionDefinitions"
             :actionGroupDefinitions="itemValue?.lx?.rowActionGroupDefinitions"
             @actionClick="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
           >
-            <LxTextInput
-              v-if="componentSelect(itemValue, itemName) === 'textInputDefault'"
-              :mask="stringNumberMask(itemValue?.lx?.mask, itemValue?.type)"
-              :maxlength="itemValue?.maxLength"
-              :kind="itemValue?.lx?.kind"
-              :tooltip="itemValue?.lx?.tooltip"
-              :scale="itemValue?.lx?.scale"
-              :disabled="itemValue?.lx?.disabled"
-              :uppercase="itemValue?.lx?.uppercase"
-              :convert-to-string="itemValue?.lx?.convertToString"
-              :placeholder="examplesValue(itemValue)"
-              :signed="itemValue?.lx?.signed"
-              :readOnly="isReadOnly(itemValue)"
-              :custom-mask-value="itemValue?.lx?.customMaskValue"
-              :autocomplete="itemValue?.lx?.autocomplete"
-              :options="itemValue?.lx?.options"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
+            <FormBuilderItem
+              :id="`${id}-${name}`"
+              :modelValue="arrayModelValue[`${id}-${name}`]"
+              :displaySchema="displaySchema?.properties[name]?.items"
+              :row="itemValue"
+              :name="itemName"
+              :readOnly="readOnly"
+              :vv="vv"
+              :parentName="parentName ? `${parentName}.${name}` : name"
+              :texts="texts"
+              :builderOptions="null"
+              @rowActionClick="(a, b, c, d) => emits('rowActionClick', a, b, c, d)"
+              @emit="(a, b, c, d) => emits('emit', a, b, c, d)"
+              @filterBuilderFilter="emits('filterBuilderFilter')"
             />
-            <LxTextArea
-              v-if="componentSelect(itemValue, itemName) === 'textArea'"
-              :maxlength="itemValue?.maxLength"
-              :placeholder="examplesValue(itemValue)"
-              :rows="itemValue?.lx?.rows"
-              :dynamic-height="itemValue?.lx?.dynamicHeight"
-              :disabled="itemValue?.lx?.disabled"
-              :tooltip="itemValue?.lx?.tooltip"
-              :readOnly="isReadOnly(itemValue)"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-            />
-            <LxTextInput
-              v-else-if="componentSelect(itemValue, itemName) === 'textInputInteger'"
-              mask="integer"
-              :maxlength="itemValue?.maxLength"
-              :kind="itemValue?.lx?.kind"
-              :tooltip="itemValue?.lx?.tooltip"
-              :scale="itemValue?.lx?.scale"
-              :disabled="itemValue?.lx?.disabled"
-              :uppercase="itemValue?.lx?.uppercase"
-              :convert-to-string="itemValue?.lx?.convertToString"
-              :placeholder="examplesValue(itemValue)"
-              :signed="itemValue?.lx?.signed"
-              :readOnly="isReadOnly(itemValue)"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-              :autocomplete="itemValue?.lx?.autocomplete"
-              :customMaskValue="itemValue?.lx?.customMaskValue"
-              :options="itemValue?.lx?.options"
-            />
-            <LxToggle
-              v-else-if="componentSelect(itemValue, itemName) === 'toggle'"
-              :size="itemValue?.lx?.size"
-              :disabled="itemValue?.lx?.disabled"
-              :tooltip="itemValue?.lx?.tooltip"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :readOnly="isReadOnly(itemValue)"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :label="itemValue?.lx?.label"
-              :role="itemValue?.lx?.role"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-            />
-            <LxDateTimePicker
-              v-else-if="componentSelect(itemValue, itemName) === 'dateTimePicker'"
-              :kind="itemValue?.format"
-              :placeholder="examplesValue(itemValue)"
-              :tooltip="itemValue?.lx?.tooltip"
-              :min-date="itemValue?.lx?.minDate"
-              :max-date="itemValue?.lx?.maxDate"
-              :disabled="itemValue?.lx?.disabled"
-              :time-adjust="itemValue?.lx?.timeAdjust"
-              :clear-if-not-exact="itemValue?.lx?.clearIfNotExact"
-              :locale="itemValue?.lx?.locale"
-              :special-dates="itemValue?.lx?.specialDates"
-              :dictionary="itemValue?.lx?.dictionary"
-              :variant="itemValue?.lx?.variant"
-              :cadenceOfMinutes="itemValue?.lx?.cadenceOfMinutes"
-              :cadenceOfSeconds="itemValue?.lx?.cadenceOfSeconds"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              :readOnly="isReadOnly(itemValue)"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-            />
-            <LxValuePicker
-              v-else-if="componentSelect(itemValue, itemName) === 'valuePicker'"
-              :selectionKind="itemValue?.type === 'array' ? 'multiple' : 'single'"
-              :items="itemValue?.lx?.items || enumToObject(itemValue)"
-              :id-attribute="itemValue?.lx?.idAttribute"
-              :name-attribute="itemValue?.lx?.nameAttribute"
-              :icon-attribute="itemValue?.lx?.iconAttribute"
-              :icon-set-attribute="itemValue?.lx?.iconSetAttribute"
-              :category-attribute="itemValue?.lx?.categoryAttribute"
-              :description-attribute="itemValue?.lx?.descriptionAttribute"
-              :variant="getCustomVariant(itemValue)"
-              :has-search="itemValue?.lx?.hasSearch"
-              :always-as-array="itemValue?.lx?.alwaysAsArray"
-              :nullable="itemValue?.lx?.nullable"
-              :tooltip="itemValue?.lx?.tooltip"
-              :texts="itemValue?.lx?.texts"
-              :placeholder="examplesValue(itemValue)"
-              :disabled="itemValue?.lx?.disabled"
-              :readOnly="isReadOnly(itemValue)"
-              :has-select-all="itemValue?.lx?.hasSelectAll"
-              :search-attributes="itemValue?.lx?.searchAttributes"
-              :read-only-render-type="itemValue?.lx?.readOnlyRenderType"
-              :stickyToolbar="itemValue?.lx?.stickyToolbar"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-              :groupId="itemValue?.lx?.groupId"
-              :standalone="itemValue?.lx?.standalone"
-              :searchString="itemValue?.lx?.searchString"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-            >
-              <template #customItem="customItem" v-if="itemValue?.lx?.hasCustomItems === 'default'">
-                <LxStack
-                  :orientation="itemValue?.lx?.stack?.orientation"
-                  :kind="itemValue?.lx?.stack?.kind"
-                  :mode="itemValue?.lx?.stack?.mode || 'grid'"
-                  :horizontal-alignment="itemValue?.lx?.stack?.horizontalAlignment"
-                  :vertical-alignment="itemValue?.lx?.stack?.verticalAlignment"
-                  :horizontal-config="itemValue?.lx?.stack?.horizontalConfig"
-                  :vertical-config="itemValue?.lx?.stack?.verticalConfig"
-                >
-                  <template
-                    v-for="(stackItemValue, stackItemName) in itemValue?.lx?.customItems
-                      ?.properties"
-                    :key="stackItemName"
-                  >
-                    <LxFormBuilderListItem
-                      :itemValue="stackItemValue"
-                      :itemName="stackItemName"
-                      :item="customItem"
-                      :useStyles="true"
-                    />
-                  </template>
-                </LxStack>
-              </template>
-              <template
-                #customItem="customItem"
-                v-else-if="itemValue?.lx?.hasCustomItems === 'nested'"
-              >
-                <template
-                  v-for="(stackItemValue, stackItemName) in itemValue?.lx?.customItems?.properties"
-                  :key="stackItemName"
-                >
-                  <LxStack
-                    v-if="stackItemValue?.lx?.displayType === 'stack'"
-                    :orientation="stackItemValue?.lx?.orientation"
-                    :kind="stackItemValue?.lx?.kind"
-                    :mode="stackItemValue?.lx?.mode"
-                    :horizontal-alignment="stackItemValue?.lx?.horizontalAlignment"
-                    :vertical-alignment="stackItemValue?.lx?.verticalAlignment"
-                    :horizontal-config="stackItemValue?.lx?.horizontalConfig"
-                    :vertical-config="stackItemValue?.lx?.verticalConfig"
-                  >
-                    <template
-                      v-for="(nestedItemValue, nestedItemName) in stackItemValue?.properties"
-                      :key="nestedItemName"
-                    >
-                      <LxStack
-                        v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                        :orientation="nestedItemValue?.lx?.orientation"
-                        :kind="nestedItemValue?.lx?.kind"
-                        :mode="nestedItemValue?.lx?.mode"
-                        :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                        :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                        :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                        :vertical-config="nestedItemValue?.lx?.verticalConfig"
-                      >
-                        <template
-                          v-for="(
-                            innerNestedItemValue, innerNestedItemName
-                          ) in nestedItemValue?.properties"
-                          :key="innerNestedItemName"
-                        >
-                          <LxFormBuilderListItem
-                            :itemValue="innerNestedItemValue"
-                            :itemName="innerNestedItemName"
-                            :item="customItem?.[itemName]?.[nestedItemName]"
-                          />
-                        </template>
-                      </LxStack>
-                      <LxFormBuilderListItem
-                        v-else
-                        :itemValue="nestedItemValue"
-                        :itemName="nestedItemName"
-                        :item="customItem?.[itemName]"
-                      />
-                    </template>
-                  </LxStack>
-                  <LxFormBuilderListItem
-                    :itemValue="stackItemValue"
-                    :itemName="stackItemName"
-                    :item="customItem"
-                    v-else
-                  />
-                </template>
-              </template>
-            </LxValuePicker>
-            <LxAppendableList
-              v-else-if="componentSelect(itemValue, itemName) === 'appendableList'"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-            >
-              <template #customItem="{ item, index }">
-                <template
-                  v-for="(appendableItem, appendableItemName) in itemValue?.items?.properties"
-                  :key="appendableItemName"
-                >
-                  <LxPlaceholder
-                    v-if="componentSelect(appendableItem, appendableItemName) === 'lxPlaceholder'"
-                    class="lx-placeholder"
-                  />
-                  <LxRow
-                    v-else
-                    :label="appendableItem?.title ? appendableItem?.title : appendableItemName"
-                    :rowSpan="appendableItem?.lx?.rowSpan"
-                    :columnSpan="appendableItem?.lx?.columnSpan"
-                    :hideLabel="appendableItem?.lx?.hideLabel"
-                    :orientation="appendableItem?.lx?.rowOrientation"
-                    :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
-                    :inputId="
-                      appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`
-                    "
-                    :action-definitions="
-                      appendableItem?.lx?.rowActionDefinitions ??
-                      appendableItem?.lx?.actionDefinitions
-                    "
-                    :actionGroupDefinitions="appendableItem?.lx?.rowActionGroupDefinitions"
-                    @action-click="
-                      (a, b, c) => rowActionClicked(b, c, `${name}.${appendableItemName}`, index)
-                    "
-                  >
-                    <LxTextInput
-                      v-if="
-                        componentSelect(appendableItem, appendableItemName) === 'textInputDefault'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :mask="stringNumberMask(appendableItem?.lx?.mask, appendableItem?.type)"
-                      :maxlength="appendableItem?.maxLength"
-                      :kind="appendableItem?.lx?.kind"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :scale="appendableItem?.lx?.scale"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :uppercase="appendableItem?.lx?.uppercase"
-                      :convert-to-string="appendableItem?.lx?.convertToString"
-                      :placeholder="examplesValue(appendableItem)"
-                      :signed="appendableItem?.lx?.signed"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :custom-mask-value="appendableItem?.lx?.customMaskValue"
-                      :autocomplete="appendableItem?.lx?.autocomplete"
-                      :options="appendableItem?.lx?.options"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    />
-                    <LxTextArea
-                      v-else-if="componentSelect(appendableItem, appendableItemName) === 'textArea'"
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :maxlength="appendableItem?.maxLength"
-                      :placeholder="examplesValue(appendableItem)"
-                      :rows="appendableItem?.lx?.rows"
-                      :dynamic-height="appendableItem?.lx?.dynamicHeight"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    />
-                    <LxDateTimePicker
-                      v-else-if="
-                        componentSelect(appendableItem, appendableItemName) === 'dateTimePicker'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :kind="
-                        appendableItem?.format === 'date-time' ? 'dateTime' : appendableItem?.format
-                      "
-                      :placeholder="examplesValue(appendableItem)"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :min-date="appendableItem?.lx?.minDate"
-                      :max-date="appendableItem?.lx?.maxDate"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :time-adjust="appendableItem?.lx?.timeAdjust"
-                      :clear-if-not-exact="appendableItem?.lx?.clearIfNotExact"
-                      :locale="appendableItem?.lx?.locale"
-                      :special-dates="appendableItem?.lx?.specialDates"
-                      :dictionary="appendableItem?.lx?.dictionary"
-                      :variant="appendableItem?.lx?.variant"
-                      :cadenceOfMinutes="appendableItem?.lx?.cadenceOfMinutes"
-                      :cadenceOfSeconds="appendableItem?.lx?.cadenceOfSeconds"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      :readOnly="isReadOnly(appendableItem)"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    />
-                    <LxTextInput
-                      v-else-if="
-                        componentSelect(appendableItem, appendableItemName) === 'textInputInteger'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      mask="integer"
-                      :maxlength="appendableItem?.maxLength"
-                      :kind="appendableItem?.lx?.kind"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :scale="appendableItem?.lx?.scale"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :uppercase="appendableItem?.lx?.uppercase"
-                      :convert-to-string="appendableItem?.lx?.convertToString"
-                      :placeholder="examplesValue(appendableItem)"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                      :autocomplete="appendableItem?.lx?.autocomplete"
-                      :customMaskValue="appendableItem?.lx?.customMaskValue"
-                      :options="appendableItem?.lx?.options"
-                      :signed="appendableItem?.lx?.signed"
-                    />
-                    <LxToggle
-                      v-else-if="componentSelect(appendableItem, appendableItemName) === 'toggle'"
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :size="appendableItem?.lx?.size"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :label="appendableItem?.lx?.label"
-                      :role="appendableItem?.lx?.role"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    >
-                      <span v-if="appendableItem?.lx?.label">{{ appendableItem?.lx?.label }}</span>
-                    </LxToggle>
-                    <LxValuePicker
-                      v-else-if="
-                        componentSelect(appendableItem, appendableItemName) === 'valuePicker'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :selectionKind="appendableItem?.type === 'array' ? 'multiple' : 'single'"
-                      :items="appendableItem?.lx?.items || enumToObject(appendableItem)"
-                      :id-attribute="appendableItem?.lx?.idAttribute"
-                      :name-attribute="appendableItem?.lx?.nameAttribute"
-                      :icon-attribute="appendableItem?.lx?.iconAttribute"
-                      :icon-set-attribute="appendableItem?.lx?.iconSetAttribute"
-                      :category-attribute="appendableItem?.lx?.categoryAttribute"
-                      :description-attribute="appendableItem?.lx?.descriptionAttribute"
-                      :variant="getCustomVariant(appendableItem)"
-                      :has-search="appendableItem?.lx?.hasSearch"
-                      :always-as-array="appendableItem?.lx?.alwaysAsArray"
-                      :nullable="appendableItem?.lx?.nullable"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :texts="appendableItem?.lx?.texts"
-                      :placeholder="examplesValue(appendableItem)"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :has-select-all="appendableItem?.lx?.hasSelectAll"
-                      :search-attributes="appendableItem?.lx?.searchAttributes"
-                      :read-only-render-type="appendableItem?.lx?.readOnlyRenderType"
-                      :stickyToolbar="appendableItem?.lx?.stickyToolbar"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                      :groupId="appendableItem?.lx?.groupId"
-                      :standalone="appendableItem?.lx?.standalone"
-                      :searchString="appendableItem?.lx?.searchString"
-                    >
-                      <template
-                        #customItem="customItem"
-                        v-if="appendableItem?.lx?.hasCustomItems === 'default'"
-                      >
-                        <LxStack
-                          :orientation="appendableItem?.lx?.stack?.orientation"
-                          :kind="appendableItem?.lx?.stack?.kind"
-                          :mode="appendableItem?.lx?.stack?.mode || 'grid'"
-                          :horizontal-alignment="appendableItem?.lx?.stack?.horizontalAlignment"
-                          :vertical-alignment="appendableItem?.lx?.stack?.verticalAlignment"
-                          :horizontal-config="appendableItem?.lx?.stack?.horizontalConfig"
-                          :vertical-config="appendableItem?.lx?.stack?.verticalConfig"
-                        >
-                          <template
-                            v-for="(stackItemValue, stackItemName) in appendableItem?.lx
-                              ?.customItems?.properties"
-                            :key="stackItemName"
-                          >
-                            <LxFormBuilderListItem
-                              :itemValue="stackItemValue"
-                              :itemName="stackItemName"
-                              :item="customItem"
-                              :useStyles="true"
-                            />
-                          </template>
-                        </LxStack>
-                      </template>
-                      <template
-                        #customItem="customItem"
-                        v-else-if="appendableItem?.lx?.hasCustomItems === 'nested'"
-                      >
-                        <template
-                          v-for="(stackItemValue, stackItemName) in appendableItem?.lx?.customItems
-                            ?.properties"
-                          :key="stackItemName"
-                        >
-                          <LxStack
-                            v-if="stackItemValue?.lx?.displayType === 'stack'"
-                            :orientation="stackItemValue?.lx?.orientation"
-                            :kind="stackItemValue?.lx?.kind"
-                            :mode="stackItemValue?.lx?.mode"
-                            :horizontal-alignment="stackItemValue?.lx?.horizontalAlignment"
-                            :vertical-alignment="stackItemValue?.lx?.verticalAlignment"
-                            :horizontal-config="stackItemValue?.lx?.horizontalConfig"
-                            :vertical-config="stackItemValue?.lx?.verticalConfig"
-                          >
-                            <template
-                              v-for="(
-                                nestedItemValue, nestedItemName
-                              ) in stackItemValue?.properties"
-                              :key="nestedItemName"
-                            >
-                              <LxStack
-                                v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                                :orientation="nestedItemValue?.lx?.orientation"
-                                :kind="nestedItemValue?.lx?.kind"
-                                :mode="nestedItemValue?.lx?.mode"
-                                :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                                :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                                :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                                :vertical-config="nestedItemValue?.lx?.verticalConfig"
-                              >
-                                <template
-                                  v-for="(
-                                    innerNestedItemValue, innerNestedItemName
-                                  ) in nestedItemValue?.properties"
-                                  :key="innerNestedItemName"
-                                >
-                                  <LxFormBuilderListItem
-                                    :itemValue="innerNestedItemValue"
-                                    :itemName="innerNestedItemName"
-                                    :item="customItem?.[itemName]?.[nestedItemName]"
-                                  />
-                                </template>
-                              </LxStack>
-                              <LxFormBuilderListItem
-                                v-else
-                                :itemValue="nestedItemValue"
-                                :itemName="nestedItemName"
-                                :item="customItem?.[itemName]"
-                              />
-                            </template>
-                          </LxStack>
-                          <LxFormBuilderListItem
-                            :itemValue="stackItemValue"
-                            :itemName="stackItemName"
-                            :item="customItem"
-                            v-else
-                          />
-                        </template>
-                      </template>
-                    </LxValuePicker>
-                  </LxRow>
-                </template>
-              </template>
-            </LxAppendableList>
           </LxRow>
         </template>
       </LxForm>
@@ -2161,7 +1102,7 @@ const listModelPath = computed(() =>
     @actionClick="(val, item, _) => componentEmit('actionClick', name, val, item)"
     @toolbarActionClick="(val) => componentEmit('toolbarActionClick', name, val)"
     @selectionActionClick="(val, items) => componentEmit('selectionActionClick', name, val, items)"
-    @update:searchString="(val) => componentEmit('update:searchString', name, val)"
+    @update:searchString="(val) => updateSearchString(val, name)"
     @search="(val) => componentEmit('search', name, val)"
     @selectPage="(val) => componentEmit('selectPage', name, val)"
     @sortingChange="(val) => componentEmit('sortingChange', name, val)"
@@ -2252,7 +1193,7 @@ const listModelPath = computed(() =>
       @selectionActionClick="
         (val, items) => componentEmit('selectionActionClick', name, val, items)
       "
-      @update:searchString="(val) => componentEmit('update:searchString', name, val)"
+      @update:searchString="(val) => updateSearchString(val, name)"
       @search="(val) => componentEmit('search', name, val)"
       @selectPage="(val) => componentEmit('selectPage', name, val)"
       @sortingChange="(val) => componentEmit('sortingChange', name, val)"
@@ -2295,807 +1236,30 @@ const listModelPath = computed(() =>
             :hideLabel="itemValue?.lx?.hideLabel"
             :orientation="itemValue?.lx?.rowOrientation"
             :inputId="itemValue?.lx?.inputId"
-            :action-definitions="
-              itemValue?.lx?.rowActionDefinitions ?? itemValue?.lx?.actionDefinitions
-            "
+            :action-definitions="itemValue?.lx?.rowActionDefinitions"
             :actionGroupDefinitions="itemValue?.lx?.rowActionGroupDefinitions"
             @action-click="(a, b, c) => rowActionClicked(b, c, `${name}.${itemName}`, undefined)"
           >
-            <LxTextInput
-              v-if="componentSelect(itemValue, itemName) === 'textInputDefault'"
-              :mask="stringNumberMask(itemValue?.lx?.mask, itemValue?.type)"
-              :maxlength="itemValue?.maxLength"
-              :kind="itemValue?.lx?.kind"
-              :tooltip="itemValue?.lx?.tooltip"
-              :scale="itemValue?.lx?.scale"
-              :disabled="itemValue?.lx?.disabled"
-              :uppercase="itemValue?.lx?.uppercase"
-              :convert-to-string="itemValue?.lx?.convertToString"
-              :placeholder="examplesValue(itemValue)"
-              :signed="itemValue?.lx?.signed"
-              :readOnly="isReadOnly(itemValue)"
-              :custom-mask-value="itemValue?.lx?.customMaskValue"
-              :autocomplete="itemValue?.lx?.autocomplete"
-              :options="itemValue?.lx?.options"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
+            <FormBuilderItem
+              :id="`${id}-${name}`"
+              :modelValue="arrayModelValue[`${id}-${name}`]"
+              :displaySchema="displaySchema?.properties[name]?.items"
+              :row="itemValue"
+              :name="itemName"
+              :readOnly="readOnly"
+              :vv="vv"
+              :parentName="parentName ? `${parentName}.${name}` : name"
+              :texts="texts"
+              :builderOptions="null"
+              @rowActionClick="(a, b, c, d) => emits('rowActionClick', a, b, c, d)"
+              @emit="(a, b, c, d) => emits('emit', a, b, c, d)"
+              @filterBuilderFilter="emits('filterBuilderFilter')"
             />
-            <LxTextArea
-              v-if="componentSelect(itemValue, itemName) === 'textArea'"
-              :maxlength="itemValue?.maxLength"
-              :placeholder="examplesValue(itemValue)"
-              :rows="itemValue?.lx?.rows"
-              :dynamic-height="itemValue?.lx?.dynamicHeight"
-              :disabled="itemValue?.lx?.disabled"
-              :tooltip="itemValue?.lx?.tooltip"
-              :readOnly="isReadOnly(itemValue)"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-            />
-            <LxTextInput
-              v-else-if="componentSelect(itemValue, itemName) === 'textInputInteger'"
-              mask="integer"
-              :maxlength="itemValue?.maxLength"
-              :kind="itemValue?.lx?.kind"
-              :tooltip="itemValue?.lx?.tooltip"
-              :scale="itemValue?.lx?.scale"
-              :disabled="itemValue?.lx?.disabled"
-              :uppercase="itemValue?.lx?.uppercase"
-              :convert-to-string="itemValue?.lx?.convertToString"
-              :placeholder="examplesValue(itemValue)"
-              :signed="itemValue?.lx?.signed"
-              :readOnly="isReadOnly(itemValue)"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-              :autocomplete="itemValue?.lx?.autocomplete"
-              :customMaskValue="itemValue?.lx?.customMaskValue"
-              :options="itemValue?.lx?.options"
-            />
-            <LxToggle
-              v-else-if="componentSelect(itemValue, itemName) === 'toggle'"
-              :size="itemValue?.lx?.size"
-              :disabled="itemValue?.lx?.disabled"
-              :tooltip="itemValue?.lx?.tooltip"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :readOnly="isReadOnly(itemValue)"
-              :texts="itemValue?.lx?.texts"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :label="itemValue?.lx?.label"
-              :role="itemValue?.lx?.role"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-            />
-            <LxDateTimePicker
-              v-else-if="componentSelect(itemValue, itemName) === 'dateTimePicker'"
-              :kind="itemValue?.format"
-              :placeholder="examplesValue(itemValue)"
-              :tooltip="itemValue?.lx?.tooltip"
-              :min-date="itemValue?.lx?.minDate"
-              :max-date="itemValue?.lx?.maxDate"
-              :disabled="itemValue?.lx?.disabled"
-              :time-adjust="itemValue?.lx?.timeAdjust"
-              :clear-if-not-exact="itemValue?.lx?.clearIfNotExact"
-              :locale="itemValue?.lx?.locale"
-              :special-dates="itemValue?.lx?.specialDates"
-              :dictionary="itemValue?.lx?.dictionary"
-              :variant="itemValue?.lx?.variant"
-              :cadenceOfMinutes="itemValue?.lx?.cadenceOfMinutes"
-              :cadenceOfSeconds="itemValue?.lx?.cadenceOfSeconds"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              :texts="itemValue?.lx?.texts"
-              :readOnly="isReadOnly(itemValue)"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-            />
-            <LxValuePicker
-              v-else-if="componentSelect(itemValue, itemName) === 'valuePicker'"
-              :selectionKind="itemValue?.type === 'array' ? 'multiple' : 'single'"
-              :items="itemValue?.lx?.items || enumToObject(itemValue)"
-              :id-attribute="itemValue?.lx?.idAttribute"
-              :name-attribute="itemValue?.lx?.nameAttribute"
-              :icon-attribute="itemValue?.lx?.iconAttribute"
-              :icon-set-attribute="itemValue?.lx?.iconSetAttribute"
-              :category-attribute="itemValue?.lx?.categoryAttribute"
-              :description-attribute="itemValue?.lx?.descriptionAttribute"
-              :variant="getCustomVariant(itemValue)"
-              :has-search="itemValue?.lx?.hasSearch"
-              :always-as-array="itemValue?.lx?.alwaysAsArray"
-              :nullable="itemValue?.lx?.nullable"
-              :tooltip="itemValue?.lx?.tooltip"
-              :texts="itemValue?.lx?.texts"
-              :placeholder="examplesValue(itemValue)"
-              :disabled="itemValue?.lx?.disabled"
-              :readOnly="isReadOnly(itemValue)"
-              :has-select-all="itemValue?.lx?.hasSelectAll"
-              :search-attributes="itemValue?.lx?.searchAttributes"
-              :read-only-render-type="itemValue?.lx?.readOnlyRenderType"
-              :stickyToolbar="itemValue?.lx?.stickyToolbar"
-              :helperText="itemValue?.lx?.helperText"
-              :helperTextKind="itemValue?.lx?.helperTextKind"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-              :required="itemValue?.lx?.required"
-              :labelId="itemValue?.lx?.labelId"
-              :groupId="itemValue?.lx?.groupId"
-              :standalone="itemValue?.lx?.standalone"
-              :searchString="itemValue?.lx?.searchString"
-            >
-              <template #customItem="customItem" v-if="itemValue?.lx?.hasCustomItems === 'default'">
-                <LxStack
-                  :orientation="itemValue?.lx?.stack?.orientation"
-                  :kind="itemValue?.lx?.stack?.kind"
-                  :mode="itemValue?.lx?.stack?.mode || 'grid'"
-                  :horizontal-alignment="itemValue?.lx?.stack?.horizontalAlignment"
-                  :vertical-alignment="itemValue?.lx?.stack?.verticalAlignment"
-                  :horizontal-config="itemValue?.lx?.stack?.horizontalConfig"
-                  :vertical-config="itemValue?.lx?.stack?.verticalConfig"
-                >
-                  <template
-                    v-for="(stackItemValue, stackItemName) in itemValue?.lx?.customItems
-                      ?.properties"
-                    :key="stackItemName"
-                  >
-                    <LxFormBuilderListItem
-                      :itemValue="stackItemValue"
-                      :itemName="stackItemName"
-                      :item="customItem"
-                      :useStyles="true"
-                    />
-                  </template>
-                </LxStack>
-              </template>
-              <template
-                #customItem="customItem"
-                v-else-if="itemValue?.lx?.hasCustomItems === 'nested'"
-              >
-                <template
-                  v-for="(stackItemValue, stackItemName) in itemValue?.lx?.customItems?.properties"
-                  :key="stackItemName"
-                >
-                  <LxStack
-                    v-if="stackItemValue?.lx?.displayType === 'stack'"
-                    :orientation="stackItemValue?.lx?.orientation"
-                    :kind="stackItemValue?.lx?.kind"
-                    :mode="stackItemValue?.lx?.mode"
-                    :horizontal-alignment="stackItemValue?.lx?.horizontalAlignment"
-                    :vertical-alignment="stackItemValue?.lx?.verticalAlignment"
-                    :horizontal-config="stackItemValue?.lx?.horizontalConfig"
-                    :vertical-config="stackItemValue?.lx?.verticalConfig"
-                  >
-                    <template
-                      v-for="(nestedItemValue, nestedItemName) in stackItemValue?.properties"
-                      :key="nestedItemName"
-                    >
-                      <LxStack
-                        v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                        :orientation="nestedItemValue?.lx?.orientation"
-                        :kind="nestedItemValue?.lx?.kind"
-                        :mode="nestedItemValue?.lx?.mode"
-                        :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                        :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                        :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                        :vertical-config="nestedItemValue?.lx?.verticalConfig"
-                      >
-                        <template
-                          v-for="(
-                            innerNestedItemValue, innerNestedItemName
-                          ) in nestedItemValue?.properties"
-                          :key="innerNestedItemName"
-                        >
-                          <LxFormBuilderListItem
-                            :itemValue="innerNestedItemValue"
-                            :itemName="innerNestedItemName"
-                            :item="customItem?.[itemName]?.[nestedItemName]"
-                          />
-                        </template>
-                      </LxStack>
-                      <LxFormBuilderListItem
-                        v-else
-                        :itemValue="nestedItemValue"
-                        :itemName="nestedItemName"
-                        :item="customItem?.[itemName]"
-                      />
-                    </template>
-                  </LxStack>
-                  <LxFormBuilderListItem
-                    :itemValue="stackItemValue"
-                    :itemName="stackItemName"
-                    :item="customItem"
-                    v-else
-                  />
-                </template>
-              </template>
-            </LxValuePicker>
-            <LxAppendableList
-              v-else-if="componentSelect(itemValue, itemName) === 'appendableList'"
-              v-model="arrayModelValue[`${id}-${name}`][itemName]"
-            >
-              <template #customItem="{ item, index }">
-                <template
-                  v-for="(appendableItem, appendableItemName) in itemValue?.items?.properties"
-                  :key="appendableItemName"
-                >
-                  <LxPlaceholder
-                    v-if="componentSelect(appendableItem, appendableItemName) === 'lxPlaceholder'"
-                    class="lx-placeholder"
-                  />
-                  <LxRow
-                    v-else
-                    :label="appendableItem?.title ? appendableItem?.title : appendableItemName"
-                    :rowSpan="appendableItem?.lx?.rowSpan"
-                    :columnSpan="appendableItem?.lx?.columnSpan"
-                    :hideLabel="appendableItem?.lx?.hideLabel"
-                    :orientation="appendableItem?.lx?.rowOrientation"
-                    :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
-                    :inputId="
-                      appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`
-                    "
-                    :action-definitions="
-                      appendableItem?.lx?.rowActionDefinitions ??
-                      appendableItem?.lx?.actionDefinitions
-                    "
-                    :actionGroupDefinitions="appendableItem?.lx?.rowActionGroupDefinitions"
-                    @action-click="
-                      (a, b, c) => rowActionClicked(b, c, `${name}.${appendableItemName}`, index)
-                    "
-                  >
-                    <LxTextInput
-                      v-if="
-                        componentSelect(appendableItem, appendableItemName) === 'textInputDefault'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :mask="stringNumberMask(appendableItem?.lx?.mask, appendableItem?.type)"
-                      :maxlength="appendableItem?.maxLength"
-                      :kind="appendableItem?.lx?.kind"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :scale="appendableItem?.lx?.scale"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :uppercase="appendableItem?.lx?.uppercase"
-                      :convert-to-string="appendableItem?.lx?.convertToString"
-                      :placeholder="examplesValue(appendableItem)"
-                      :signed="appendableItem?.lx?.signed"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :custom-mask-value="appendableItem?.lx?.customMaskValue"
-                      :autocomplete="appendableItem?.lx?.autocomplete"
-                      :options="appendableItem?.lx?.options"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    />
-                    <LxTextArea
-                      v-else-if="componentSelect(appendableItem, appendableItemName) === 'textArea'"
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :maxlength="appendableItem?.maxLength"
-                      :placeholder="examplesValue(appendableItem)"
-                      :rows="appendableItem?.lx?.rows"
-                      :dynamic-height="appendableItem?.lx?.dynamicHeight"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    />
-                    <LxDateTimePicker
-                      v-else-if="
-                        componentSelect(appendableItem, appendableItemName) === 'dateTimePicker'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :kind="appendableItem?.format"
-                      :placeholder="examplesValue(appendableItem)"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :min-date="appendableItem?.lx?.minDate"
-                      :max-date="appendableItem?.lx?.maxDate"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :time-adjust="appendableItem?.lx?.timeAdjust"
-                      :clear-if-not-exact="appendableItem?.lx?.clearIfNotExact"
-                      :locale="appendableItem?.lx?.locale"
-                      :special-dates="appendableItem?.lx?.specialDates"
-                      :dictionary="appendableItem?.lx?.dictionary"
-                      :variant="appendableItem?.lx?.variant"
-                      :cadenceOfMinutes="appendableItem?.lx?.cadenceOfMinutes"
-                      :cadenceOfSeconds="appendableItem?.lx?.cadenceOfSeconds"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      :readOnly="isReadOnly(appendableItem)"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    />
-                    <LxTextInput
-                      v-else-if="
-                        componentSelect(appendableItem, appendableItemName) === 'textInputInteger'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      mask="integer"
-                      :maxlength="appendableItem?.maxLength"
-                      :kind="appendableItem?.lx?.kind"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :scale="appendableItem?.lx?.scale"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :uppercase="appendableItem?.lx?.uppercase"
-                      :convert-to-string="appendableItem?.lx?.convertToString"
-                      :placeholder="examplesValue(appendableItem)"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                      :autocomplete="appendableItem?.lx?.autocomplete"
-                      :customMaskValue="appendableItem?.lx?.customMaskValue"
-                      :options="appendableItem?.lx?.options"
-                      :signed="appendableItem?.lx?.signed"
-                    />
-                    <LxToggle
-                      v-else-if="componentSelect(appendableItem, appendableItemName) === 'toggle'"
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :size="appendableItem?.lx?.size"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :texts="appendableItem?.lx?.texts"
-                      v-model="item[appendableItemName]"
-                      :label="appendableItem?.lx?.label"
-                      :role="appendableItem?.lx?.role"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                    >
-                      <span v-if="appendableItem?.lx?.label">
-                        {{ appendableItem?.lx?.label }}
-                      </span>
-                    </LxToggle>
-                    <LxValuePicker
-                      v-else-if="
-                        componentSelect(appendableItem, appendableItemName) === 'valuePicker'
-                      "
-                      :id="`${name}-${appendableItemName}-${index}`"
-                      :selectionKind="appendableItem?.type === 'array' ? 'multiple' : 'single'"
-                      :items="appendableItem?.lx?.items || enumToObject(appendableItem)"
-                      :id-attribute="appendableItem?.lx?.idAttribute"
-                      :name-attribute="appendableItem?.lx?.nameAttribute"
-                      :icon-attribute="appendableItem?.lx?.iconAttribute"
-                      :icon-set-attribute="appendableItem?.lx?.iconSetAttribute"
-                      :category-attribute="appendableItem?.lx?.categoryAttribute"
-                      :description-attribute="appendableItem?.lx?.descriptionAttribute"
-                      :variant="getCustomVariant(appendableItem)"
-                      :has-search="appendableItem?.lx?.hasSearch"
-                      :always-as-array="appendableItem?.lx?.alwaysAsArray"
-                      :nullable="appendableItem?.lx?.nullable"
-                      :tooltip="appendableItem?.lx?.tooltip"
-                      :texts="appendableItem?.lx?.texts"
-                      :placeholder="examplesValue(appendableItem)"
-                      :disabled="appendableItem?.lx?.disabled"
-                      :readOnly="isReadOnly(appendableItem)"
-                      :has-select-all="appendableItem?.lx?.hasSelectAll"
-                      :search-attributes="appendableItem?.lx?.searchAttributes"
-                      :read-only-render-type="appendableItem?.lx?.readOnlyRenderType"
-                      :stickyToolbar="appendableItem?.lx?.stickyToolbar"
-                      :helperText="appendableItem?.lx?.helperText"
-                      :helperTextKind="appendableItem?.lx?.helperTextKind"
-                      v-model="item[appendableItemName]"
-                      :required="appendableItem?.lx?.required"
-                      :labelId="appendableItem?.lx?.labelId"
-                      :groupId="appendableItem?.lx?.groupId"
-                      :standalone="appendableItem?.lx?.standalone"
-                      :searchString="appendableItem?.lx?.searchString"
-                    >
-                      <template
-                        #customItem="customItem"
-                        v-if="appendableItem?.lx?.hasCustomItems === 'default'"
-                      >
-                        <LxStack
-                          :orientation="appendableItem?.lx?.stack?.orientation"
-                          :kind="appendableItem?.lx?.stack?.kind"
-                          :mode="appendableItem?.lx?.stack?.mode || 'grid'"
-                          :horizontal-alignment="appendableItem?.lx?.stack?.horizontalAlignment"
-                          :vertical-alignment="appendableItem?.lx?.stack?.verticalAlignment"
-                          :horizontal-config="appendableItem?.lx?.stack?.horizontalConfig"
-                          :vertical-config="appendableItem?.lx?.stack?.verticalConfig"
-                        >
-                          <template
-                            v-for="(stackItemValue, stackItemName) in appendableItem?.lx
-                              ?.customItems?.properties"
-                            :key="stackItemName"
-                          >
-                            <LxFormBuilderListItem
-                              :itemValue="stackItemValue"
-                              :itemName="stackItemName"
-                              :item="customItem"
-                              :useStyles="true"
-                            />
-                          </template>
-                        </LxStack>
-                      </template>
-                      <template
-                        #customItem="customItem"
-                        v-else-if="appendableItem?.lx?.hasCustomItems === 'nested'"
-                      >
-                        <template
-                          v-for="(stackItemValue, stackItemName) in appendableItem?.lx?.customItems
-                            ?.properties"
-                          :key="stackItemName"
-                        >
-                          <LxStack
-                            v-if="stackItemValue?.lx?.displayType === 'stack'"
-                            :orientation="stackItemValue?.lx?.orientation"
-                            :kind="stackItemValue?.lx?.kind"
-                            :mode="stackItemValue?.lx?.mode"
-                            :horizontal-alignment="stackItemValue?.lx?.horizontalAlignment"
-                            :vertical-alignment="stackItemValue?.lx?.verticalAlignment"
-                            :horizontal-config="stackItemValue?.lx?.horizontalConfig"
-                            :vertical-config="stackItemValue?.lx?.verticalConfig"
-                          >
-                            <template
-                              v-for="(
-                                nestedItemValue, nestedItemName
-                              ) in stackItemValue?.properties"
-                              :key="nestedItemName"
-                            >
-                              <LxStack
-                                v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                                :orientation="nestedItemValue?.lx?.orientation"
-                                :kind="nestedItemValue?.lx?.kind"
-                                :mode="nestedItemValue?.lx?.mode"
-                                :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                                :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                                :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                                :vertical-config="nestedItemValue?.lx?.verticalConfig"
-                              >
-                                <template
-                                  v-for="(
-                                    innerNestedItemValue, innerNestedItemName
-                                  ) in nestedItemValue?.properties"
-                                  :key="innerNestedItemName"
-                                >
-                                  <LxFormBuilderListItem
-                                    :itemValue="innerNestedItemValue"
-                                    :itemName="innerNestedItemName"
-                                    :item="customItem?.[itemName]?.[nestedItemName]"
-                                  />
-                                </template>
-                              </LxStack>
-                              <LxFormBuilderListItem
-                                v-else
-                                :itemValue="nestedItemValue"
-                                :itemName="nestedItemName"
-                                :item="customItem?.[itemName]"
-                              />
-                            </template>
-                          </LxStack>
-                          <LxFormBuilderListItem
-                            :itemValue="stackItemValue"
-                            :itemName="stackItemName"
-                            :item="customItem"
-                            v-else
-                          />
-                        </template>
-                      </template>
-                    </LxValuePicker>
-                  </LxRow>
-                </template>
-              </template>
-            </LxAppendableList>
           </LxRow>
         </template>
       </LxForm>
     </LxModal>
   </div>
-  <LxAppendableList
-    v-else-if="selectedComponent === 'appendableList'"
-    v-model="model[name]"
-    :readOnly="isReadOnly(displaySchema?.properties[name])"
-    :expandable="displaySchema?.properties[name]?.lx?.expandable"
-    :nameAttribute="displaySchema?.properties[name]?.lx?.nameAttribute"
-    :descriptionAttribute="displaySchema?.properties[name]?.lx?.descriptionAttribute"
-    :iconAttribute="displaySchema?.properties[name]?.lx?.iconAttribute"
-    :hideRemoveAttribute="displaySchema?.properties[name]?.lx?.hideRemoveAttribute"
-    :removeEnableByAttribute="displaySchema?.properties[name]?.lx?.removeEnableByAttribute"
-    :removeVisibleByAttribute="displaySchema?.properties[name]?.lx?.removeVisibleByAttribute"
-    :columnCount="displaySchema?.properties[name]?.lx?.columnCount"
-    :kind="displaySchema?.properties[name]?.lx?.kind"
-    :requiredMode="displaySchema?.properties[name]?.lx?.requiredMode"
-    :canAddItems="displaySchema?.properties[name]?.lx?.canAddItems"
-    :uppercase="displaySchema?.properties[name]?.lx?.uppercase"
-    :defaultExpanded="displaySchema?.properties[name]?.lx?.defaultExpanded"
-    :expandedAttribute="displaySchema?.properties[name]?.lx?.expandedAttribute"
-    :actionDefinitions="displaySchema?.properties[name]?.lx?.actionDefinitions"
-    :toolbarActionDefinitions="displaySchema?.properties[name]?.lx?.toolbarActionDefinitions"
-    :hasSelecting="displaySchema?.properties[name]?.lx?.hasSelecting"
-    :selectionKind="displaySchema?.properties[name]?.lx?.selectionKind"
-    :invalidAttribute="displaySchema?.properties[name]?.lx?.invalidAttribute"
-    :selectedValues="displaySchema?.properties[name]?.lx?.selectedValues"
-    :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
-    :texts="displaySchema?.properties[name]?.lx?.texts"
-    @actionClick="(val, item, index) => componentEmit('actionClick', name, val, { item, index })"
-    @toolbarActionClick="(id, val) => componentEmit('toolbarActionClick', name, id, val)"
-    @update:selectedValues="(val) => componentEmit('update:selectedValues', name, val)"
-  >
-    <template #customItem="{ item, index }">
-      <template
-        v-for="(appendableItem, appendableItemName) in orderedObject?.[name]?.items?.properties"
-        :key="appendableItemName"
-      >
-        <LxPlaceholder
-          v-if="componentSelect(appendableItem, appendableItemName) === 'lxPlaceholder'"
-          class="lx-placeholder"
-        />
-        <LxRow
-          v-else
-          :label="appendableItem?.title ? appendableItem?.title : appendableItemName"
-          :rowSpan="appendableItem?.lx?.rowSpan"
-          :columnSpan="appendableItem?.lx?.columnSpan"
-          :hideLabel="appendableItem?.lx?.hideLabel"
-          :orientation="appendableItem?.lx?.rowOrientation"
-          :required="appendableListRequiredRow(row?.items?.required, appendableItemName)"
-          :inputId="appendableItem?.lx?.inputId ?? `${name}-${appendableItemName}-${index}`"
-          :action-definitions="
-            appendableItem?.lx?.rowActionDefinitions ?? appendableItem?.lx?.actionDefinitions
-          "
-          :actionGroupDefinitions="appendableItem?.lx?.rowActionGroupDefinitions"
-          @action-click="
-            (a, b, c) => rowActionClicked(b, c, `${name}.${appendableItemName}`, index)
-          "
-        >
-          <LxTextInput
-            v-if="componentSelect(appendableItem, appendableItemName) === 'textInputDefault'"
-            :id="`${name}-${appendableItemName}-${index}`"
-            :mask="stringNumberMask(appendableItem?.lx?.mask, appendableItem?.type)"
-            :maxlength="appendableItem?.maxLength"
-            :kind="appendableItem?.lx?.kind"
-            :tooltip="appendableItem?.lx?.tooltip"
-            :scale="appendableItem?.lx?.scale"
-            :disabled="appendableItem?.lx?.disabled"
-            :uppercase="appendableItem?.lx?.uppercase"
-            :convert-to-string="appendableItem?.lx?.convertToString"
-            :placeholder="examplesValue(appendableItem)"
-            :signed="appendableItem?.lx?.signed"
-            :readOnly="isReadOnly(appendableItem)"
-            :custom-mask-value="appendableItem?.lx?.customMaskValue"
-            :autocomplete="appendableItem?.lx?.autocomplete"
-            :options="appendableItem?.lx?.options"
-            :helperText="appendableItem?.lx?.helperText"
-            :helperTextKind="appendableItem?.lx?.helperTextKind"
-            :texts="appendableItem?.lx?.texts"
-            v-model="item[appendableItemName]"
-            :required="appendableItem?.lx?.required"
-            :labelId="appendableItem?.lx?.labelId"
-          />
-          <LxTextArea
-            v-else-if="componentSelect(appendableItem, appendableItemName) === 'textArea'"
-            :id="`${name}-${appendableItemName}-${index}`"
-            :maxlength="appendableItem?.maxLength"
-            :placeholder="examplesValue(appendableItem)"
-            :rows="appendableItem?.lx?.rows"
-            :dynamic-height="appendableItem?.lx?.dynamicHeight"
-            :disabled="appendableItem?.lx?.disabled"
-            :tooltip="appendableItem?.lx?.tooltip"
-            :readOnly="isReadOnly(appendableItem)"
-            :helperText="appendableItem?.lx?.helperText"
-            :helperTextKind="appendableItem?.lx?.helperTextKind"
-            :texts="appendableItem?.lx?.texts"
-            v-model="item[appendableItemName]"
-            :required="appendableItem?.lx?.required"
-            :labelId="appendableItem?.lx?.labelId"
-          />
-          <LxDateTimePicker
-            v-else-if="componentSelect(appendableItem, appendableItemName) === 'dateTimePicker'"
-            :id="`${name}-${appendableItemName}-${index}`"
-            :kind="appendableItem?.format"
-            :placeholder="examplesValue(appendableItem)"
-            :tooltip="appendableItem?.lx?.tooltip"
-            :min-date="appendableItem?.lx?.minDate"
-            :max-date="appendableItem?.lx?.maxDate"
-            :disabled="appendableItem?.lx?.disabled"
-            :time-adjust="appendableItem?.lx?.timeAdjust"
-            :clear-if-not-exact="appendableItem?.lx?.clearIfNotExact"
-            :locale="appendableItem?.lx?.locale"
-            :special-dates="appendableItem?.lx?.specialDates"
-            :dictionary="appendableItem?.lx?.dictionary"
-            :variant="appendableItem?.lx?.variant"
-            :cadenceOfMinutes="appendableItem?.lx?.cadenceOfMinutes"
-            :cadenceOfSeconds="appendableItem?.lx?.cadenceOfSeconds"
-            :helperText="appendableItem?.lx?.helperText"
-            :helperTextKind="appendableItem?.lx?.helperTextKind"
-            :texts="appendableItem?.lx?.texts"
-            :readOnly="isReadOnly(appendableItem)"
-            v-model="item[appendableItemName]"
-            :required="appendableItem?.lx?.required"
-            :labelId="appendableItem?.lx?.labelId"
-          />
-          <LxTextInput
-            v-else-if="componentSelect(appendableItem, appendableItemName) === 'textInputInteger'"
-            :id="`${name}-${appendableItemName}-${index}`"
-            mask="integer"
-            :maxlength="appendableItem?.maxLength"
-            :kind="appendableItem?.lx?.kind"
-            :tooltip="appendableItem?.lx?.tooltip"
-            :scale="appendableItem?.lx?.scale"
-            :disabled="appendableItem?.lx?.disabled"
-            :uppercase="appendableItem?.lx?.uppercase"
-            :convert-to-string="appendableItem?.lx?.convertToString"
-            :placeholder="examplesValue(appendableItem)"
-            :readOnly="isReadOnly(appendableItem)"
-            :helperText="appendableItem?.lx?.helperText"
-            :helperTextKind="appendableItem?.lx?.helperTextKind"
-            :texts="appendableItem?.lx?.texts"
-            v-model="item[appendableItemName]"
-            :required="appendableItem?.lx?.required"
-            :labelId="appendableItem?.lx?.labelId"
-            :autocomplete="appendableItem?.lx?.autocomplete"
-            :customMaskValue="appendableItem?.lx?.customMaskValue"
-            :options="appendableItem?.lx?.options"
-            :signed="appendableItem?.lx?.signed"
-          />
-          <LxToggle
-            v-else-if="componentSelect(appendableItem, appendableItemName) === 'toggle'"
-            :id="`${name}-${appendableItemName}-${index}`"
-            :size="appendableItem?.lx?.size"
-            :disabled="appendableItem?.lx?.disabled"
-            :tooltip="appendableItem?.lx?.tooltip"
-            :helperText="appendableItem?.lx?.helperText"
-            :helperTextKind="appendableItem?.lx?.helperTextKind"
-            :readOnly="isReadOnly(appendableItem)"
-            :texts="appendableItem?.lx?.texts"
-            v-model="item[appendableItemName]"
-            :label="appendableItem?.lx?.label"
-            :role="appendableItem?.lx?.role"
-            :required="appendableItem?.lx?.required"
-            :labelId="appendableItem?.lx?.labelId"
-          >
-            <span v-if="appendableItem?.lx?.label">{{ appendableItem?.lx?.label }}</span>
-          </LxToggle>
-          <LxValuePicker
-            v-else-if="componentSelect(appendableItem, appendableItemName) === 'valuePicker'"
-            :id="`${name}-${appendableItemName}-${index}`"
-            :selectionKind="appendableItem?.type === 'array' ? 'multiple' : 'single'"
-            :items="appendableItem?.lx?.items || enumToObject(appendableItem)"
-            :id-attribute="appendableItem?.lx?.idAttribute"
-            :name-attribute="appendableItem?.lx?.nameAttribute"
-            :icon-attribute="appendableItem?.lx?.iconAttribute"
-            :icon-set-attribute="appendableItem?.lx?.iconSetAttribute"
-            :category-attribute="appendableItem?.lx?.categoryAttribute"
-            :description-attribute="appendableItem?.lx?.descriptionAttribute"
-            :variant="getCustomVariant(appendableItem)"
-            :has-search="appendableItem?.lx?.hasSearch"
-            :always-as-array="appendableItem?.lx?.alwaysAsArray"
-            :nullable="appendableItem?.lx?.nullable"
-            :tooltip="appendableItem?.lx?.tooltip"
-            :texts="appendableItem?.lx?.texts"
-            :placeholder="examplesValue(appendableItem)"
-            :disabled="appendableItem?.lx?.disabled"
-            :readOnly="isReadOnly(appendableItem)"
-            :has-select-all="appendableItem?.lx?.hasSelectAll"
-            :search-attributes="appendableItem?.lx?.searchAttributes"
-            :read-only-render-type="appendableItem?.lx?.readOnlyRenderType"
-            :stickyToolbar="appendableItem?.lx?.stickyToolbar"
-            :helperText="appendableItem?.lx?.helperText"
-            :helperTextKind="appendableItem?.lx?.helperTextKind"
-            v-model="item[appendableItemName]"
-            :required="appendableItem?.lx?.required"
-            :labelId="appendableItem?.lx?.labelId"
-            :groupId="appendableItem?.lx?.groupId"
-            :standalone="appendableItem?.lx?.standalone"
-            :searchString="appendableItem?.lx?.searchString"
-          >
-            <template
-              #customItem="customItem"
-              v-if="appendableItem?.lx?.hasCustomItems === 'default'"
-            >
-              <LxStack
-                :orientation="appendableItem?.lx?.stack?.orientation"
-                :kind="appendableItem?.lx?.stack?.kind"
-                :mode="appendableItem?.lx?.stack?.mode || 'grid'"
-                :horizontal-alignment="appendableItem?.lx?.stack?.horizontalAlignment"
-                :vertical-alignment="appendableItem?.lx?.stack?.verticalAlignment"
-                :horizontal-config="appendableItem?.lx?.stack?.horizontalConfig"
-                :vertical-config="appendableItem?.lx?.stack?.verticalConfig"
-              >
-                <template
-                  v-for="(stackItemValue, stackItemName) in appendableItem?.lx?.customItems
-                    ?.properties"
-                  :key="stackItemName"
-                >
-                  <LxFormBuilderListItem
-                    :itemValue="stackItemValue"
-                    :itemName="stackItemName"
-                    :item="customItem"
-                    :useStyles="true"
-                  />
-                </template>
-              </LxStack>
-            </template>
-            <template
-              #customItem="customItem"
-              v-else-if="appendableItem?.lx?.hasCustomItems === 'nested'"
-            >
-              <template
-                v-for="(stackItemValue, stackItemName) in appendableItem?.lx?.customItems
-                  ?.properties"
-                :key="stackItemName"
-              >
-                <LxStack
-                  v-if="stackItemValue?.lx?.displayType === 'stack'"
-                  :orientation="stackItemValue?.lx?.orientation"
-                  :kind="stackItemValue?.lx?.kind"
-                  :mode="stackItemValue?.lx?.mode"
-                  :horizontal-alignment="stackItemValue?.lx?.horizontalAlignment"
-                  :vertical-alignment="stackItemValue?.lx?.verticalAlignment"
-                  :horizontal-config="stackItemValue?.lx?.horizontalConfig"
-                  :vertical-config="stackItemValue?.lx?.verticalConfig"
-                >
-                  <template
-                    v-for="(nestedItemValue, nestedItemName) in stackItemValue?.properties"
-                    :key="nestedItemName"
-                  >
-                    <LxStack
-                      v-if="nestedItemValue?.lx?.displayType === 'stack'"
-                      :orientation="nestedItemValue?.lx?.orientation"
-                      :kind="nestedItemValue?.lx?.kind"
-                      :mode="nestedItemValue?.lx?.mode"
-                      :horizontal-alignment="nestedItemValue?.lx?.horizontalAlignment"
-                      :vertical-alignment="nestedItemValue?.lx?.verticalAlignment"
-                      :horizontal-config="nestedItemValue?.lx?.horizontalConfig"
-                      :vertical-config="nestedItemValue?.lx?.verticalConfig"
-                    >
-                      <template
-                        v-for="(
-                          innerNestedItemValue, innerNestedItemName
-                        ) in nestedItemValue?.properties"
-                        :key="innerNestedItemName"
-                      >
-                        <LxFormBuilderListItem
-                          :itemValue="innerNestedItemValue"
-                          :itemName="innerNestedItemName"
-                          :item="customItem?.[stackItemName]?.[nestedItemName]"
-                        />
-                      </template>
-                    </LxStack>
-                    <LxFormBuilderListItem
-                      v-else
-                      :itemValue="nestedItemValue"
-                      :itemName="nestedItemName"
-                      :item="customItem?.[stackItemName]"
-                    />
-                  </template>
-                </LxStack>
-                <LxFormBuilderListItem
-                  :itemValue="stackItemValue"
-                  :itemName="stackItemName"
-                  :item="customItem"
-                  v-else
-                />
-              </template>
-            </template>
-          </LxValuePicker>
-        </LxRow>
-      </template>
-    </template>
-  </LxAppendableList>
   <LxAppendableListSimple
     v-else-if="selectedComponent === 'smallAppendableList'"
     v-model="model[name]"
@@ -3116,7 +1280,7 @@ const listModelPath = computed(() =>
         :hideLabel="true"
         :rowSpan="row?.items?.lx?.rowSpan"
         :columnSpan="row?.items?.lx?.columnSpan"
-        :actionDefinitions="row?.items?.lx?.actionDefinitions"
+        :actionDefinitions="row?.items?.lx?.rowActionDefinitions"
         @actionClick="(a, b, c) => rowActionClicked(b, c, name, index)"
       >
         <LxTextInput
@@ -3740,8 +1904,10 @@ const listModelPath = computed(() =>
   />
   <LxLink
     v-else-if="selectedComponent === 'link'"
-    :href="model?.[name]?.href || model?.[name] || displaySchema?.properties[name]?.lx?.href"
-  />
+    :href="model?.[name]?.href || displaySchema?.properties[name]?.lx?.href"
+  >
+    {{ model?.[name]?.value || model?.[name] || displaySchema?.properties[name]?.lx?.value }}
+  </LxLink>
 
   <LxMap
     v-else-if="selectedComponent === 'map'"
@@ -4117,8 +2283,50 @@ const listModelPath = computed(() =>
     @search="(a) => componentEmit('search', name, a)"
     @selectAll="componentEmit('selectAll', name)"
     @deselectAll="componentEmit('deselectAll', name)"
-    @update:searchString="(a) => componentEmit('update:searchString', name, a)"
+    @update:searchString="(a) => updateSearchString(a, name)"
     @searchExpandedChange="(a) => componentEmit('searchExpandedChange', name, a)"
+  />
+
+  <LxRadioButton
+    v-else-if="selectedComponent === 'radio'"
+    :groupId="displaySchema?.properties[name]?.lx?.groupId"
+    :label="displaySchema?.properties[name]?.lx?.label"
+    :disabled="displaySchema?.properties[name]?.lx?.disabled"
+    :required="displaySchema?.properties[name]?.lx?.required"
+    :value="displaySchema?.properties[name]?.lx?.value"
+    :tabindex="displaySchema?.properties[name]?.lx?.tabindex"
+    :labelId="displaySchema?.properties[name]?.lx?.labelId"
+    v-model="model[name]"
+    @click="() => componentEmit('click', name)"
+  />
+
+  <LxConfirmButton
+    v-else-if="selectedComponent === 'confirmButton'"
+    :id="`${id}-${name}`"
+    :label="resolveObjectModel(model[name], 'label') || displaySchema?.properties[name]?.lx?.label"
+    :title="model[name]?.title || displaySchema?.properties[name]?.lx?.title"
+    :busyTooltip="model[name]?.busyTooltip || displaySchema?.properties[name]?.lx?.busyTooltip"
+    :icon="model[name]?.icon || displaySchema?.properties[name]?.lx?.icon"
+    :iconSet="model[name]?.iconSet || displaySchema?.properties[name]?.lx?.iconSet"
+    :iconVariant="model[name]?.iconVariant || displaySchema?.properties[name]?.lx?.iconVariant"
+    :kind="model[name]?.kind || displaySchema?.properties[name]?.lx?.kind"
+    :variant="model[name]?.variant || displaySchema?.properties[name]?.lx?.variant"
+    :destructive="model[name]?.destructive || displaySchema?.properties[name]?.lx?.destructive"
+    :disabled="model[name]?.disabled || displaySchema?.properties[name]?.lx?.disabled"
+    :loading="model[name]?.loading || displaySchema?.properties[name]?.lx?.loading"
+    :busy="model[name]?.busy || displaySchema?.properties[name]?.lx?.busy"
+    :ariaLabel="model[name]?.ariaLabel || displaySchema?.properties[name]?.lx?.ariaLabel"
+    :badge="model[name]?.badge || displaySchema?.properties[name]?.lx?.badge"
+    :badgeIcon="model[name]?.badgeIcon || displaySchema?.properties[name]?.lx?.badgeIcon"
+    :badgeType="model[name]?.badgeType || displaySchema?.properties[name]?.lx?.badgeType"
+    :badgeTitle="model[name]?.badgeTitle || displaySchema?.properties[name]?.lx?.badgeTitle"
+    :active="model[name]?.active || displaySchema?.properties[name]?.lx?.active"
+    :tabindex="model[name]?.tabindex || displaySchema?.properties[name]?.lx?.tabindex"
+    :customClass="model[name]?.customClass || displaySchema?.properties[name]?.lx?.customClass"
+    :dialogKind="model[name]?.dialogKind || displaySchema?.properties[name]?.lx?.dialogKind"
+    :texts="model[name]?.texts || displaySchema?.properties[name]?.lx?.texts"
+    @click="() => componentEmit('click', name)"
+    @cancel="() => componentEmit('cancel', name)"
   />
 
   <LxFormBuilderListItem

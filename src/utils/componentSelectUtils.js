@@ -1,7 +1,22 @@
-import { isDate } from '@/utils/builderUtils';
+export function isDate(format) {
+  return (
+    format === 'date' ||
+    format === 'time' ||
+    format === 'time-full' ||
+    format === 'date-time' ||
+    format === 'date-time-full' ||
+    format === 'year' ||
+    format === 'month' ||
+    format === 'month-year' ||
+    format === 'quarters' ||
+    format === 'day-month' ||
+    format === 'birth-date'
+  );
+}
 
 export const otherSelectRules = [
   { displayType: 'stack', types: ['object'], component: 'stack' },
+  { displayType: 'loaderView', types: ['object'], component: 'loaderView' },
   { displayType: 'autoComplete', types: ['string', 'array', 'object'], component: 'autoComplete' },
   { displayType: 'button', types: ['string', 'object'], component: 'button' },
   { displayType: 'camera', types: ['string'], component: 'camera' },
@@ -30,6 +45,7 @@ export const otherSelectRules = [
   { displayType: 'numberInput', types: ['integer'], component: 'numberInput' },
   { displayType: 'rating', types: ['integer', 'number'], component: 'rating' },
   { displayType: 'checkbox', types: ['boolean'], component: 'checkbox' },
+  { displayType: 'radio', types: ['boolean'], component: 'radio' },
   {
     displayType: 'dataVisualizer',
     types: ['array', 'object'],
@@ -43,6 +59,7 @@ export const otherSelectRules = [
   { displayType: 'errorPage', types: ['object'], component: 'errorPage' },
   { displayType: 'loader', types: ['string', 'number'], component: 'loader' },
   { displayType: 'toolbar', types: ['object'], component: 'toolbar' },
+  { displayType: 'confirmButton', types: ['string', 'object'], component: 'confirmButton' },
 ];
 
 function matchesRowType(row, supportedTypes) {
@@ -115,6 +132,7 @@ function isIndicatorComponent(displayType) {
     'personDisplay',
     'icon',
     'badge',
+    'searchableText',
   ];
   return indicatorDisplayTypes.includes(displayType);
 }

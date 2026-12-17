@@ -1,17 +1,85 @@
-export function isDate(format) {
-  return (
-    format === 'date' ||
-    format === 'time' ||
-    format === 'time-full' ||
-    format === 'date-time' ||
-    format === 'date-time-full' ||
-    format === 'year' ||
-    format === 'month' ||
-    format === 'month-year' ||
-    format === 'quarters' ||
-    format === 'day-month' ||
-    format === 'birth-date'
-  );
+import { lxFormatUtils } from '@dativa-lv/lx-ui';
+import { isDate, selectRowComponent } from '@/utils/componentSelectUtils';
+
+export { isDate };
+
+export function getStackProps(config) {
+  return {
+    orientation: config?.orientation,
+    kind: config?.kind,
+    mode: config?.mode,
+    horizontalAlignment: config?.horizontalAlignment,
+    verticalAlignment: config?.verticalAlignment,
+    horizontalConfig: config?.horizontalConfig,
+    verticalConfig: config?.verticalConfig,
+  };
+}
+
+// eslint-disable-next-line no-underscore-dangle
+const appendableKey = (item) => item?._lx_appendableKey;
+
+export function applyAppendableListDefaults(items, schema, previousItems) {
+  if (items === undefined || items === null) return [];
+  if (!Array.isArray(items)) return items;
+
+  const previousArray = Array.isArray(previousItems) ? previousItems : [];
+  const previous = new Set(previousArray);
+  const previousKeys = new Set(previousArray.map(appendableKey));
+  let changed = false;
+  const result = items.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+    const key = appendableKey(item);
+    const previousAtIndex = previousArray[index];
+    // LX/UI assigns item keys on mount, so existing items may initially have no key.
+    if (
+      previous.has(item) ||
+      (key !== undefined && key !== null && previousKeys.has(key)) ||
+      (previousAtIndex && appendableKey(previousAtIndex) == null)
+    ) {
+      return item;
+    }
+    // eslint-disable-next-line no-use-before-define
+    const updated = applyFormDefaults(item, schema.items);
+    if (updated !== item) changed = true;
+    return updated;
+  });
+  return changed ? result : items;
+}
+
+export function applyFormDefaults(model, schema) {
+  let result = model;
+  const set = (key, value) => {
+    if (result === model) result = { ...model };
+    result[key] = value;
+  };
+
+  Object.entries(schema?.properties || {}).forEach(([key, property]) => {
+    let value = result[key];
+    if (property?.lx?.displayType === 'dateTimeRange' && (value === undefined || value === null)) {
+      value = {};
+      set(key, value);
+    }
+    if (
+      property?.default !== undefined &&
+      (value === undefined || value === null || (Array.isArray(value) && value.length === 0))
+    ) {
+      value =
+        property.default !== null && typeof property.default === 'object'
+          ? lxFormatUtils.objectClone(property.default)
+          : property.default;
+      set(key, value);
+    }
+    if (property?.properties && ['stack', 'loaderView'].includes(property?.lx?.displayType)) {
+      const current = value || {};
+      const updated = applyFormDefaults(current, property);
+      if (updated !== value) set(key, updated);
+    }
+    if (selectRowComponent(property, { value }) === 'appendableList') {
+      const updated = applyAppendableListDefaults(value, property);
+      if (updated !== value) set(key, updated);
+    }
+  });
+  return result;
 }
 
 /**

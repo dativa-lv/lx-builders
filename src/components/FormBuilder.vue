@@ -8,13 +8,13 @@ import {
   lxGeneralUtils,
   LxRow,
   LxPlaceholder,
-  LxStack,
   lxFormatUtils,
   lxDevUtils,
   lxStringUtils,
 } from '@dativa-lv/lx-ui';
 import LxFormBuilderItem from '@/components/FormBuilderItem.vue';
 import { selectRowComponent } from '@/utils/componentSelectUtils';
+import { applyFormDefaults } from '@/utils/builderUtils';
 
 /**
  * Component for building forms.
@@ -90,6 +90,10 @@ const props = defineProps({
    * @since 1.1.0
    */
   texts: { type: Object, default: () => {} },
+  parentName: { type: String, default: null },
+  parentVv: { type: Object, default: null },
+  allowContainers: { type: Boolean, default: true },
+  containerDepth: { type: Number, default: 0 },
   builderOptions: {
     type: Object,
     default: () => ({
@@ -167,48 +171,7 @@ function componentSelect(row, name) {
 
 // Used for adding default values defined in schema to the modelValue
 function addDefaultValues() {
-  const res = { ...props.modelValue };
-  if (props.schema?.properties) {
-    Object.entries(props.schema?.properties)?.forEach(([key, value]) => {
-      if (value?.lx?.displayType === 'dateTimeRange') {
-        if (res[key] === undefined || res[key] === null) {
-          res[key] = {};
-        }
-      }
-      if (value?.default !== undefined) {
-        if (
-          res[key] === undefined ||
-          res[key] === null ||
-          (Array.isArray(res[key]) && res[key]?.length === 0)
-        ) {
-          res[key] = value?.default;
-        }
-      }
-      if (value?.properties && value?.lx?.displayType === 'stack') {
-        res[key] = res[key] || {};
-        Object.entries(value?.properties)?.forEach(([key1, value1]) => {
-          if (value1?.lx?.displayType === 'dateTimeRange') {
-            if (res[key][key1] === undefined || res[key][key1] === null) {
-              res[key][key1] = {};
-            }
-          }
-          if (value1?.default !== undefined) {
-            if (
-              res[key][key1] === undefined ||
-              res[key][key1] === null ||
-              (Array.isArray(res[key][key1]) && res[key][key1]?.length === 0)
-            ) {
-              res[key][key1] = value1?.default;
-            }
-          }
-          if (value1?.properties && value1?.lx?.displayType === 'stack') {
-            res[key][key1] = res[key][key1] || {};
-          }
-        });
-      }
-    });
-  }
-  model.value = res;
+  model.value = applyFormDefaults({ ...props.modelValue }, props.schema);
 }
 // Generates primitive schema based on the modelValue
 const schemaGenerator = computed(() => {
@@ -571,6 +534,7 @@ const rules = computed(() => {
 });
 
 const vv = ref();
+const activeVv = computed(() => props.parentVv || vv.value);
 
 /**
  * Validates the model based on the provided rules in schema prop.
@@ -634,122 +598,26 @@ defineExpose({ validateModel, clearValidations, componentSelect });
           (builderOptions?.useRegistry ? undefined : `${id}-${name}`)
         "
         :orientation="displaySchema?.properties[name]?.lx?.rowOrientation"
-        :actionDefinitions="displaySchema?.properties[name]?.lx?.rowActionDefinitions"
+        :actionDefinitions="row?.lx?.rowActionDefinitions"
         :actionGroupDefinitions="displaySchema?.properties[name]?.lx?.rowActionGroupDefinitions"
-        :builderOptions="{
-          schemaPath: `${builderOptions?.schemaPath}.${name}`,
-          componentStack: builderOptions?.componentStack?.concat([
-            { id: `${id}-${name}-wrapper`, name: 'LxRow' },
-          ]),
-          useRegistry: builderOptions?.useRegistry,
-        }"
-        @actionClick="(a, b, c) => rowActionClicked(b, c, name, undefined)"
-      >
-        <template #info v-if="row?.description">{{ row?.description }}</template>
-        <LxStack
-          v-if="componentSelect(row, name) === 'stack'"
-          :id="`${id}-${name}`"
-          :orientation="row?.lx?.orientation"
-          :kind="row?.lx?.kind"
-          :mode="row?.lx?.mode"
-          :horizontalAlignment="row?.lx?.horizontalAlignment"
-          :verticalAlignment="row?.lx?.verticalAlignment"
-          :horizontalConfig="row?.lx?.horizontalConfig"
-          :verticalConfig="row?.lx?.verticalConfig"
-          :builderOptions="{
-            schemaPath: `${builderOptions?.schemaPath}.${name}`,
-            componentStack: builderOptions?.componentStack?.concat([
-              { id: `${id}-${name}-wrapper`, name: 'LxRow' },
-            ]),
-            useRegistry: builderOptions?.useRegistry,
-          }"
-        >
-          <template
-            v-for="(item, itemName) in displaySchema?.properties[name]?.properties"
-            :key="itemName"
-          >
-            <LxStack
-              v-if="componentSelect(item, itemName) === 'stack'"
-              :id="`${id}-${name}-${itemName}`"
-              :orientation="item?.lx?.orientation"
-              :kind="item?.lx?.kind"
-              :mode="item?.lx?.mode"
-              :horizontalAlignment="item?.lx?.horizontalAlignment"
-              :verticalAlignment="item?.lx?.verticalAlignment"
-              :horizontalConfig="item?.lx?.horizontalConfig"
-              :verticalConfig="item?.lx?.verticalConfig"
-              :builderOptions="{
-                schemaPath: `${builderOptions?.schemaPath}.${name}.${itemName}`,
-                componentStack: builderOptions?.componentStack?.concat([
-                  { id: `${id}-${name}-wrapper`, name: 'LxRow' },
-                  { id: `${id}-${name}`, name: 'LxStack' },
-                ]),
-                useRegistry: builderOptions?.useRegistry,
-              }"
-            >
-              <template
-                v-for="(nestedItem, nestedItemName) in displaySchema?.properties[name]?.properties[
-                  itemName
-                ]?.properties"
-                :key="nestedItemName"
-              >
-                <LxFormBuilderItem
-                  v-if="model[name]"
-                  :id="`${id}-${nestedItemName}`"
-                  v-model="model[name][itemName]"
-                  :readOnly="readOnly"
-                  :row="nestedItem"
-                  :name="nestedItemName"
-                  :displaySchema="displaySchema?.properties[name]?.properties[itemName]"
-                  :vv="vv"
-                  :orderedObject="orderedObject?.[name]?.properties?.[itemName]?.properties"
-                  :texts="displayTexts"
-                  :parentName="`${name}.${itemName}`"
-                  :validations="validations?.[name]?.[itemName]"
-                  :builderOptions="{
-                    schemaPath: `${builderOptions?.schemaPath}.${name}.${itemName}`,
-                    componentStack: builderOptions?.componentStack?.concat([
-                      { id: `${id}-${name}-wrapper`, name: 'LxRow' },
-                      { id: `${id}-${name}`, name: 'LxStack' },
-                      { id: `${id}-${name}-${itemName}`, name: 'LxStack' },
-                    ]),
-                    useRegistry: builderOptions?.useRegistry,
-                  }"
-                  @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, c, d)"
-                  @emit="(a, b, c, d) => componentEmit(a, b, c, d)"
-                  @filterBuilderFilter="emits('filterBuilderFilter')"
-                />
-              </template>
-            </LxStack>
-            <LxFormBuilderItem
-              v-else
-              :id="id"
-              v-model="model[name]"
-              :readOnly="readOnly"
-              :row="item"
-              :name="itemName"
-              :displaySchema="displaySchema?.properties[name]"
-              :vv="vv"
-              :orderedObject="orderedObject?.[name]?.properties"
-              :parentName="name"
-              :texts="displayTexts"
-              :validations="validations?.[name]"
-              :builderOptions="{
+        :builderOptions="
+          builderOptions === null
+            ? undefined
+            : {
                 schemaPath: `${builderOptions?.schemaPath}.${name}`,
                 componentStack: builderOptions?.componentStack?.concat([
                   { id: `${id}-${name}-wrapper`, name: 'LxRow' },
-                  { id: `${id}-${name}`, name: 'LxStack' },
                 ]),
                 useRegistry: builderOptions?.useRegistry,
-              }"
-              @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, c, d)"
-              @emit="(a, b, c, d) => componentEmit(a, b, c, d)"
-              @filterBuilderFilter="emits('filterBuilderFilter')"
-            />
-          </template>
-        </LxStack>
+              }
+        "
+        @actionClick="
+          (a, b, c) =>
+            rowActionClicked(b, c, parentName ? `${parentName}.${name}` : name, undefined)
+        "
+      >
+        <template #info v-if="row?.description">{{ row?.description }}</template>
         <LxFormBuilderItem
-          v-else
           :id="id"
           v-model="model"
           :readOnly="readOnly"
@@ -757,17 +625,24 @@ defineExpose({ validateModel, clearValidations, componentSelect });
           :name="name"
           :displaySchema="displaySchema"
           :schema="schema"
-          :vv="vv"
+          :vv="activeVv"
+          :parentName="parentName"
+          :allowContainers="allowContainers"
+          :containerDepth="containerDepth"
           :orderedObject="orderedObject"
           :texts="displayTexts"
           :validations="validations"
-          :builderOptions="{
-            componentStack: builderOptions?.componentStack?.concat([
-              { id: `${id}-${name}-wrapper`, name: 'LxRow' },
-            ]),
-            useRegistry: builderOptions?.useRegistry,
-            schemaPath: `${builderOptions?.schemaPath}`,
-          }"
+          :builderOptions="
+            builderOptions === null
+              ? null
+              : {
+                  componentStack: builderOptions?.componentStack?.concat([
+                    { id: `${id}-${name}-wrapper`, name: 'LxRow' },
+                  ]),
+                  useRegistry: builderOptions?.useRegistry,
+                  schemaPath: `${builderOptions?.schemaPath}`,
+                }
+          "
           @rowActionClick="(a, b, c, d) => rowActionClicked(a, b, c, d)"
           @emit="(a, b, c, d) => componentEmit(a, b, c, d)"
           @filterBuilderFilter="emits('filterBuilderFilter')"

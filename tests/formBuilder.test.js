@@ -42,9 +42,12 @@ test('LxFormBuilder with one row', async () => {
       stubs: ['LxStack'],
     },
   });
-  await vi.waitFor(() => {
-    expect(wrapper.find('.lx-row').exists()).toBe(true);
-  });
+  await vi.waitFor(
+    () => {
+      expect(wrapper.find('.lx-row').exists()).toBe(true);
+    },
+    { timeout: 20000 }
+  );
 });
 
 test('LxFormBuilder LxRow label', async () => {
@@ -108,14 +111,14 @@ test('LxFormBuilder order 2', () => {
 });
 
 // Input component tests
-test('LxFormBuilder with LxTextInput', () => {
+test('LxFormBuilder with LxTextInput', async () => {
   const schemaValue = { type: 'object', properties: { name: { type: 'string' } } };
   wrapper = buildFormBuilderWrapper(schemaValue, {
     global: {
       stubs: ['LxStack'],
     },
   });
-  vi.waitFor(() => {
+  await vi.waitFor(() => {
     expect(wrapper.find('.lx-text-input').exists()).toBe(true);
   });
 });

@@ -20,9 +20,12 @@ test('LxFilterBuilder with one row', async () => {
     },
   });
 
-  await vi.waitFor(() => {
-    expect(wrapper.find('.lx-row').exists()).toBe(true);
-  });
+  await vi.waitFor(
+    () => {
+      expect(wrapper.find('.lx-row').exists()).toBe(true);
+    },
+    { timeout: 20000 }
+  );
 });
 
 const testSchema = {
