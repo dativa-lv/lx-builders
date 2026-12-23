@@ -989,9 +989,6 @@ function editModalActionClicked(action) {
             <LxRow label="groupId" columnSpan="2" v-if="selectionModalToggleValue">
               <LxTextInput v-model="item.groupId" />
             </LxRow>
-            <LxRow label="nestedGroupId" columnSpan="2" v-if="selectionModalToggleValue">
-              <LxTextInput v-model="item.nestedGroupId" />
-            </LxRow>
 
             <LxRow label="priority" columnSpan="2" v-if="selectionModalToggleValue">
               <LxTextInput v-model="item.priority" mask="integer" :convertToString="false" />
@@ -1390,6 +1387,15 @@ function editModalActionClicked(action) {
             </LxRow>
             <LxRow label="nested">
               <LxToggle v-model="item.nested" />
+            </LxRow>
+            <LxRow label="icon" v-if="item.nested">
+              <IconSelection v-model="item.icon" :iconSet="item?.iconSet" />
+            </LxRow>
+            <LxRow label="iconSet" v-if="item.nested">
+              <LxValuePicker v-model="item.iconSet" variant="dropdown" :items="iconSetItems" />
+            </LxRow>
+            <LxRow label="disabled" v-if="item.nested">
+              <LxToggle v-model="item.disabled" />
             </LxRow>
             <LxRow label="kind">
               <LxValuePicker

@@ -1705,10 +1705,10 @@ const listModelPath = computed(() =>
         ? model[name]?.actionDefinitions
         : displaySchema?.properties[name]?.lx?.actionDefinitions
     "
-    :groupDefinitions="
+    :actionGroupDefinitions="
       displaySchema?.properties[name]?.type === 'object'
-        ? model[name]?.groupDefinitions
-        : displaySchema?.properties[name]?.lx?.groupDefinitions
+        ? model[name]?.actionGroupDefinitions
+        : displaySchema?.properties[name]?.lx?.actionGroupDefinitions
     "
     @actionClick="(a, b) => componentEmit('actionClick', name, a, b)"
   >
@@ -1881,7 +1881,7 @@ const listModelPath = computed(() =>
     :showFullScreenButton="displaySchema?.properties[name]?.lx?.showFullScreenButton"
     :primaryDownloadButton="displaySchema?.properties[name]?.lx?.primaryDownloadButton"
     :stickyToolbar="displaySchema?.properties[name]?.lx?.stickyToolbar"
-    :zoomLevel="displaySchema?.properties[name]?.lx?.zoomLevel"
+    :zoom="displaySchema?.properties[name]?.lx?.zoom"
     :downloadType="displaySchema?.properties[name]?.lx?.downloadType"
     :preloadLibs="displaySchema?.properties[name]?.lx?.preloadLibs"
     v-model="model[name]"
@@ -1919,7 +1919,7 @@ const listModelPath = computed(() =>
     v-model:zoom="model[name].zoom"
     v-model:center="model[name].center"
     :objectDefinitions="model[name].objectDefinitions"
-    :showSearch="model[name].showSearch"
+    :hasSearch="model[name].hasSearch"
     :showToolbar="model[name].showToolbar"
     :ignoreThemeChange="model[name].ignoreThemeChange"
     :hasUserLocation="model[name].hasUserLocation"

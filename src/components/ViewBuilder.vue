@@ -696,7 +696,7 @@ defineExpose({ validateModel, clearValidations });
           <template #header>{{ row?.title }}</template>
           <template #preHeader v-if="row?.lx?.preHeader">
             <LxBuilderDisplayLayout
-              :id="`${id}-${name}`"
+              :id="`${id}-${name}-pre-header`"
               :properties="row.lx.preHeader.properties"
             />
           </template>
@@ -722,7 +722,7 @@ defineExpose({ validateModel, clearValidations });
           </template>
           <template #postHeader v-if="row?.lx?.postHeader">
             <LxBuilderDisplayLayout
-              :id="`${id}-${name}`"
+              :id="`${id}-${name}-post-header`"
               :properties="row.lx.postHeader.properties"
             />
           </template>

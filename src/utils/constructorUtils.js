@@ -563,7 +563,7 @@ export const columnDefinitionsTypes = [
   { id: 'array', name: 'array' },
   { id: 'flag', name: 'flag' },
   { id: 'person', name: 'person' },
-  { id: 'icon', name: 'icon' },
+  { id: 'badge', name: 'badge' },
   { id: 'date', name: 'date' },
   { id: 'dateTime', name: 'dateTime' },
   { id: 'dateTimeFull', name: 'dateTimeFull' },

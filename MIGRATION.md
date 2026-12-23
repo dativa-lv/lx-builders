@@ -1,5 +1,39 @@
 # LX/UI Builder Migration Guide
 
+## 2.3.18 → 2.4
+
+### Breaking changes
+
+#### Renamed schema and model properties
+
+The builder properties follow the renamed LX/UI props (see the
+[LX/UI migration guide](https://github.com/dativa-lv/lx-ui/blob/main/MIGRATION.md)). Rename them in
+saved schemas and model values:
+
+| Field          | Before                | After                    | Where                                          |
+| -------------- | --------------------- | ------------------------ | ---------------------------------------------- |
+| `dropDownMenu` | `groupDefinitions`    | `actionGroupDefinitions` | `lx`, or the model value with `type: 'object'` |
+| `fileViewer`   | `zoomLevel`           | `zoom`                   | `lx`                                           |
+| `map`          | `showSearch`          | `hasSearch`              | model value                                    |
+| `table`        | column `type: 'icon'` | column `type: 'badge'`   | `lx.columnDefinitions`                         |
+
+`groupDefinitions` of lists is unchanged.
+
+#### Nested actions
+
+Actions no longer have `nestedGroupId`, also in the constructor. Define the group with `nested: true` in
+the matching group definitions (`actionGroupDefinitions`, `toolbarActionGroupDefinitions`, …) of the
+schema, see the LX/UI migration guide.
+
+`groupId` of actions also needs a group definition now, otherwise it is ignored.
+
+#### DOM ids
+
+Stacks in `lx.preHeader` and `lx.postHeader` of a form in `LxViewBuilder` have the ids
+`{viewId}-{formName}-pre-header-{name}` and `{viewId}-{formName}-post-header-{name}` (both were
+`{viewId}-{formName}-{name}`). LX/UI also changed the ids inside its components, see its migration
+guide if your tests or styles use them.
+
 ## 2.3.17 → 2.3.18
 
 ### Link schema definition

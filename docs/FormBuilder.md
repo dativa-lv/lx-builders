@@ -1536,7 +1536,7 @@ modelValue:
     triggerClick: 'left',
     offsetSkid: null,
     actionDefinitions: [],
-    groupDefinitions: [],
+    actionGroupDefinitions: [],
   }
 }
 ```
@@ -1593,7 +1593,7 @@ modelValue:
       showFullScreenButton: true,
       primaryDownloadButton: false,
       stickyToolbar: true,
-      zoomLevel: null,
+      zoom: null,
       downloadType: 'default',
       preloadLibs: [],
     }
@@ -1815,7 +1815,7 @@ modelValue:
   map: { 
     zoom: 2,
     center: { lat: 0, lng: 0 },
-    showSearch: false,
+    hasSearch: false,
     showToolbar: false,
     ignoreThemeChange: false,
     hasUserLocation: false,
