@@ -1126,8 +1126,8 @@ In this example in form there is going to be 3 input fields:
       items:  [{id: 'one', name: 'One'}, {id: 'two', name: 'Two'}],
       idAttribute: 'id',
       nameAttribute: 'name',
-      dictionary: null,
-      groupId:null,
+      iconAttribute: 'icon',
+      groupId: null,
       queryMinLength: 0,
       queryMaxLength: null,
       queryDebounce: 200,
@@ -1137,20 +1137,31 @@ In this example in form there is going to be 3 input fields:
       disabled: false,
       loading: false,
       hasDetails: false,
+      tabindex: 0,
+      valueSeparator: 'comma',
       detailMode: 'simple',
-      preloadedItems: null,
-      required: false,
+      kind: 'default',
+      searchTrigger: 'confirm',
+      enterKeyHint: null,
+      required: null,
       labelId: null,
       hasSelectAll: false,
+      texts: {},
       searchAttributes: null,
       searchString: null,
       enableAdditionalText: false,
       helperText: null,
       helperTextKind: 'label',
+      inputMask: null,
+      inputMode: null,
     }
   }
 }
 ```
+
+The builder forwards autocomplete `search` through `@emit` and also calls `lx.onSearch`,
+if provided. Supply search results through `lx.items`; for `kind: 'default'`, these results
+are not filtered locally.
 
 ### LxButton
 

@@ -342,7 +342,7 @@ function formatValuePicker(value, key) {
     if (value?.enum) {
       return `${value?.lx?.filterDescription || ''}${resultingFilterModel.value[key]}`;
     }
-    if (value?.lx?.items && typeof value?.lx?.items !== 'function') {
+    if (Array.isArray(value?.lx?.items)) {
       return `${value?.lx?.filterDescription || ''}${
         value?.lx?.items?.find(
           (x) => x?.[value?.lx?.idAttribute || 'id'] === resultingFilterModel.value[key]

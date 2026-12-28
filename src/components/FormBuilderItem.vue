@@ -55,7 +55,7 @@ import {
 import useLx from '@/hooks/useLx';
 import LxFormBuilderListItem from '@/components/FormBuilderListItem.vue';
 import { selectRowComponent } from '@/utils/componentSelectUtils';
-import { getStackProps } from '@/utils/builderUtils';
+import { getStackProps, toAutoCompleteIds } from '@/utils/builderUtils';
 import LxViewBuilderContainer from '@/components/ViewBuilderContainer.vue';
 import LxBuilderDisplayLayout from '@/components/BuilderDisplayLayout.vue';
 
@@ -1396,7 +1396,7 @@ const listModelPath = computed(() =>
     :items="displaySchema?.properties[name]?.lx?.items"
     :idAttribute="displaySchema?.properties[name]?.lx?.idAttribute"
     :nameAttribute="displaySchema?.properties[name]?.lx?.nameAttribute"
-    :dictionary="displaySchema?.properties[name]?.lx?.dictionary"
+    :iconAttribute="displaySchema?.properties[name]?.lx?.iconAttribute"
     :groupId="displaySchema?.properties[name]?.lx?.groupId"
     :queryMinLength="displaySchema?.properties[name]?.lx?.queryMinLength"
     :queryMaxLength="displaySchema?.properties[name]?.lx?.queryMaxLength"
@@ -1411,8 +1411,12 @@ const listModelPath = computed(() =>
     :loading="displaySchema?.properties[name]?.lx?.loading"
     :hasDetails="displaySchema?.properties[name]?.lx?.hasDetails"
     :selectionKind="displaySchema?.properties[name]?.type === 'array' ? 'multiple' : 'single'"
+    :tabindex="displaySchema?.properties[name]?.lx?.tabindex"
+    :valueSeparator="displaySchema?.properties[name]?.lx?.valueSeparator"
     :detailMode="displaySchema?.properties[name]?.lx?.detailMode"
-    :preloadedItems="displaySchema?.properties[name]?.lx?.preloadedItems"
+    :kind="displaySchema?.properties[name]?.lx?.kind"
+    :searchTrigger="displaySchema?.properties[name]?.lx?.searchTrigger"
+    :enterKeyHint="displaySchema?.properties[name]?.lx?.enterKeyHint"
     :required="displaySchema?.properties[name]?.lx?.required"
     :labelId="displaySchema?.properties[name]?.lx?.labelId"
     :hasSelectAll="displaySchema?.properties[name]?.lx?.hasSelectAll"
@@ -1422,9 +1426,20 @@ const listModelPath = computed(() =>
     :helperText="displaySchema?.properties[name]?.lx?.helperText"
     :helperTextKind="displaySchema?.properties[name]?.lx?.helperTextKind"
     :searchString="displaySchema?.properties[name]?.lx?.searchString"
-    v-model="model[name]"
+    :inputMask="displaySchema?.properties[name]?.lx?.inputMask"
+    :inputMode="displaySchema?.properties[name]?.lx?.inputMode"
+    :modelValue="model[name]"
     :builderOptions="builderOptions"
+    @update:modelValue="
+      model[name] = toAutoCompleteIds($event, displaySchema?.properties[name]?.lx?.idAttribute)
+    "
     @openDetails="(a) => componentEmit('openDetails', name, a)"
+    @update:searchString="(a) => updateSearchString(a, name)"
+    v-on="
+      displaySchema?.properties[name]?.lx?.onSearch
+        ? { search: (query) => componentEmit('search', name, query) }
+        : {}
+    "
   />
   <LxButton
     v-else-if="selectedComponent === 'button'"

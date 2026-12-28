@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { lxIconUtils, LxAutoComplete, LxIcon } from '@dativa-lv/lx-ui';
+import { toAutoCompleteIds } from '@/utils/builderUtils';
 
 const props = defineProps({
   modelValue: {
@@ -18,7 +19,7 @@ const emits = defineEmits(['update:modelValue']);
 const model = computed({
   get: () => props.modelValue,
   set: (value) => {
-    emits('update:modelValue', value);
+    emits('update:modelValue', toAutoCompleteIds(value));
   },
 });
 
@@ -29,10 +30,10 @@ function getAvailableIconsByIconSet(iconSet = 'cds') {
 
 <template>
   <LxAutoComplete v-model="model" :items="getAvailableIconsByIconSet(iconSet)">
-    <template #customItem="iconItem">
+    <template #customItem="{ item }">
       <div class="custom-auto-complete-item-with-icon lx-item-display">
-        <LxIcon :value="iconItem.name" :iconSet="iconSet || 'cds'" />
-        <p>{{ iconItem.name }}</p>
+        <LxIcon :value="item.name" :iconSet="iconSet || 'cds'" />
+        <p>{{ item.name }}</p>
       </div>
     </template>
   </LxAutoComplete>

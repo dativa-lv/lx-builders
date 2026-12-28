@@ -117,3 +117,9 @@ export function resolveListModelPath(modelPath, row, listPath) {
     row
   );
 }
+
+// LxAutoComplete emits the selected items; builder models keep their ids
+export function toAutoCompleteIds(value, idAttribute = 'id') {
+  const toId = (item) => (item !== null && typeof item === 'object' ? item[idAttribute] : item);
+  return Array.isArray(value) ? value.map(toId) : toId(value ?? null);
+}

@@ -4,7 +4,7 @@ import LxFormBuilder from '@/components/FormBuilder.vue';
 import FormBuilderItem from '@/components/FormBuilderItem.vue';
 import ViewBuilderContainer from '@/components/ViewBuilderContainer.vue';
 import { mount } from '@vue/test-utils';
-import { h } from 'vue';
+import { h, reactive } from 'vue';
 
 let wrapper;
 
@@ -15,7 +15,7 @@ afterEach(() => {
   }
 });
 
-const buildWrapper = (schema, modelValue) =>
+const buildWrapper = (schema, modelValue, stubs = {}) =>
   mount(
     {
       setup() {
@@ -27,11 +27,30 @@ const buildWrapper = (schema, modelValue) =>
           );
       },
     },
-    { global: { stubs: ['router-link', 'teleport'] } }
+    { global: { stubs: { 'router-link': true, teleport: true, ...stubs } } }
   );
 
-const buildSingle = (property, modelValue) =>
-  buildWrapper({ type: 'object', properties: { item: property } }, modelValue);
+const buildSingle = (property, modelValue, stubs) =>
+  buildWrapper({ type: 'object', properties: { item: property } }, modelValue, stubs);
+
+const autoCompleteStub = {
+  name: 'AutoCompleteUnderTest',
+  props: [
+    'iconAttribute',
+    'tabindex',
+    'valueSeparator',
+    'kind',
+    'searchTrigger',
+    'enterKeyHint',
+    'inputMask',
+    'inputMode',
+    'onSearch',
+  ],
+  emits: ['update:modelValue', 'update:searchString', 'search'],
+  template: '<div data-component="lx-auto-complete" />',
+};
+
+const autoCompleteStubs = { AutoComplete: autoCompleteStub };
 
 test.each([
   [
@@ -400,6 +419,7 @@ test('LxChat renders messages from modelValue', async () => {
       ],
     }
   );
+
   await vi.waitFor(
     () => {
       expect(wrapper.find('.lx-chat-wrapper').exists()).toBe(true);
@@ -689,4 +709,78 @@ test('indicator badge', async () => {
   expect(wrapper.find('.lx-badge-text').text()).toBe('5');
   expect(wrapper.find('.lx-badge-type-number').exists()).toBe(true);
   expect(wrapper.find('.lx-badge').attributes('aria-label')).toBe('Unread count');
+});
+
+test.each([
+  ['single', { type: 'string' }, { id: 'two', name: 'Two' }, 'two'],
+  ['multiple', { type: 'array' }, [{ id: 'one' }, 'two'], ['one', 'two']],
+  ['idAttribute', { type: 'string', idAttribute: 'code' }, { code: 'B', name: 'Bee' }, 'B'],
+])(
+  'autoComplete keeps ids in the model (%s)',
+  async (_, { type, idAttribute }, picked, expected) => {
+    wrapper = buildSingle(
+      {
+        type,
+        lx: {
+          displayType: 'autoComplete',
+          idAttribute,
+          items: [
+            { id: 'one', code: 'A', name: 'One' },
+            { id: 'two', code: 'B', name: 'Two' },
+          ],
+        },
+      },
+      { item: null },
+      autoCompleteStubs
+    );
+    await vi.waitFor(
+      () => expect(wrapper.find('[data-component="lx-auto-complete"]').exists()).toBe(true),
+      { timeout: 20000 }
+    );
+    wrapper.findComponent(autoCompleteStub).vm.$emit('update:modelValue', picked);
+    expect(wrapper.findComponent(FormBuilderItem).props('modelValue').item).toEqual(expected);
+  }
+);
+
+test('autoComplete filters locally until a search listener is enabled', async () => {
+  const lx = reactive({
+    displayType: 'autoComplete',
+    items: [
+      { id: 'alpha', name: 'Alpha' },
+      { id: 'beta', name: 'Beta' },
+    ],
+    queryDebounce: 0,
+    onSearch: null,
+  });
+  wrapper = buildSingle(
+    { type: 'string', lx },
+    { item: null },
+    {
+      Popper: {
+        props: ['show'],
+        template: '<div><slot /><slot v-if="show" name="content" /></div>',
+      },
+    }
+  );
+  await vi.waitFor(
+    () => expect(wrapper.find('[data-component="lx-auto-complete"] input').exists()).toBe(true),
+    { timeout: 20000 }
+  );
+  const input = wrapper.find('[data-component="lx-auto-complete"] input');
+  await input.trigger('click');
+  await input.setValue('Alpha');
+  await vi.waitFor(() => {
+    const options = wrapper.findAll('[role="option"]').map((option) => option.text());
+    expect(options).toEqual(['Alpha']);
+  });
+  const builderItem = wrapper.findComponent(FormBuilderItem);
+  expect(builderItem.emitted('emit')?.some(([event]) => event === 'search')).toBeFalsy();
+
+  lx.onSearch = vi.fn();
+  await input.setValue('Beta');
+  await vi.waitFor(() => {
+    const options = wrapper.findAll('[role="option"]').map((option) => option.text());
+    expect(options).toEqual(['Alpha', 'Beta']);
+    expect(builderItem.emitted('emit')).toContainEqual(['search', 'item', 'Beta', undefined]);
+  });
 });

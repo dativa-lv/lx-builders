@@ -524,7 +524,7 @@ const editorRequiredField = computed(() => {
   ) {
     return 'id';
   }
-  if (props.name === 'preloadedItems' || (props.name === 'items' && !isListOrDataGrid())) {
+  if (props.name === 'items' && !isListOrDataGrid()) {
     return props.modelValue?.idAttribute || 'id';
   }
   return null;
@@ -548,7 +548,6 @@ const EDITABLE_PROPS = new Set([
   'searchItems',
   'customAttributes',
   'searchAttributes',
-  'preloadedItems',
   ...ACTION_DEFINITION_PROPS,
   ...ACTION_GROUP_DEFINITION_PROPS,
 ]);
@@ -1071,8 +1070,31 @@ function editModalActionClicked(action) {
                 <LxValuePicker v-model="item.iconSet" variant="dropdown" :items="iconSetItems" />
               </LxRow>
             </template>
+            <template v-if="componentName === 'LxAutoComplete'">
+              <LxRow label="id" :required="true">
+                <LxTextInput
+                  v-model="item[props.modelValue?.idAttribute || 'id']"
+                  :invalid="
+                    !!editorFieldErrors[item._lx_appendableKey]?.[
+                      props.modelValue?.idAttribute || 'id'
+                    ]
+                  "
+                  :invalidationMessage="
+                    editorFieldErrors[item._lx_appendableKey]?.[
+                      props.modelValue?.idAttribute || 'id'
+                    ]
+                  "
+                />
+              </LxRow>
+              <LxRow label="name" :required="true" columnSpan="2">
+                <LxTextInput v-model="item[props.modelValue?.nameAttribute || 'name']" />
+              </LxRow>
+              <LxRow label="icon">
+                <IconSelection v-model="item.icon" />
+              </LxRow>
+            </template>
             <template v-else>
-              <LxRow label="id" columnSpan="1" :required="true">
+              <LxRow label="id" :required="true">
                 <LxTextInput
                   v-model="item[props.modelValue?.idAttribute || 'id']"
                   :invalid="
@@ -1090,7 +1112,7 @@ function editModalActionClicked(action) {
               <LxRow label="name" columnSpan="2">
                 <LxTextInput v-model="item[props.modelValue?.nameAttribute || 'name']" />
               </LxRow>
-              <LxRow label="description" columnSpan="1">
+              <LxRow label="description">
                 <LxTextInput
                   v-model="item[props.modelValue?.descriptionAttribute || 'description']"
                 />
@@ -1611,40 +1633,6 @@ function editModalActionClicked(action) {
             </LxRow>
             <LxRow label="attributeName">
               <LxTextInput v-model="item.attributeName" />
-            </LxRow>
-          </template>
-        </LxAppendableList>
-      </template>
-
-      <template v-if="name === 'preloadedItems'">
-        <LxAppendableList
-          ref="editorList"
-          v-model="editorModel"
-          :columnCount="4"
-          requiredMode="required-asterisk"
-          :texts="getAppendableListTexts()"
-        >
-          <template #customItem="{ item }">
-            <LxRow label="id" required>
-              <LxTextInput
-                v-model="item[props.modelValue?.idAttribute || 'id']"
-                :invalid="
-                  !!editorFieldErrors[item._lx_appendableKey]?.[
-                    props.modelValue?.idAttribute || 'id'
-                  ]
-                "
-                :invalidationMessage="
-                  editorFieldErrors[item._lx_appendableKey]?.[props.modelValue?.idAttribute || 'id']
-                "
-              />
-            </LxRow>
-            <LxRow label="name" columnSpan="2">
-              <LxTextInput v-model="item[props.modelValue?.nameAttribute || 'name']" />
-            </LxRow>
-            <LxRow label="description">
-              <LxTextInput
-                v-model="item[props.modelValue?.descriptionAttribute || 'description']"
-              />
             </LxRow>
           </template>
         </LxAppendableList>

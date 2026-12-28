@@ -34,6 +34,28 @@ Stacks in `lx.preHeader` and `lx.postHeader` of a form in `LxViewBuilder` have t
 `{viewId}-{formName}-{name}`). LX/UI also changed the ids inside its components, see its migration
 guide if your tests or styles use them.
 
+#### LxAutoComplete
+
+LX/UI 2.4 removes the legacy LxAutoComplete (see the LX/UI migration guide). For `autoComplete`
+fields:
+
+- The former `mode="new"` implementation is now the only implementation; the `mode` prop
+  has been removed and the builder does not use it.
+- The model still holds ids (`string`, or an array of ids for `type: 'array'`). LxAutoComplete
+  now emits the selected items, and the builder maps them back to their `lx.idAttribute`.
+- `lx.preloadedItems` is removed. Put the items to show before typing in `lx.items`.
+- `lx.dictionary` is removed and is no longer passed to the component.
+- `lx.items` must be an array. Functions are no longer accepted; use `lx.onSearch` to
+  handle search queries and update `lx.items` with the results.
+
+```js
+// Before
+{ type: 'string', lx: { displayType: 'autoComplete', items: loadPeople, preloadedItems: people } }
+
+// After
+{ type: 'string', lx: { displayType: 'autoComplete', items: people } }
+```
+
 ## 2.3.17 → 2.3.18
 
 ### Link schema definition
